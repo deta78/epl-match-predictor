@@ -1,6 +1,6 @@
 """
-Prediksi Pertandingan Liga Inggris — Aplikasi Web Streamlit
-===========================================================
+Prediksi Pertandingan Liga Inggris — Aplikasi Web Streamlit (Dark Theme)
+========================================================================
 Menggunakan modul inferensi `predict.py` dan artefak model Dual Poisson
 (`artifacts/poisson_no_odds.joblib`, `artifacts/poisson_with_odds.joblib`,
 dan `artifacts/teams_state.json`).
@@ -8,6 +8,7 @@ dan `artifacts/teams_state.json`).
 
 from __future__ import annotations
 
+import base64
 import json
 from pathlib import Path
 from typing import Any
@@ -16,22 +17,22 @@ import streamlit as st
 
 from predict import predict_match
 
-# ---------------------------------------------------------------------------
-# Konfigurasi Halaman
-# ---------------------------------------------------------------------------
+BLANK_ICON = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+)
+
 st.set_page_config(
     page_title="Prediksi Pertandingan Liga Inggris",
-    page_icon="⚽",
+    page_icon=BLANK_ICON,
     layout="wide",
     initial_sidebar_state="collapsed",
 )
 
 BASE_DIR = Path(__file__).resolve().parent
 TEAMS_STATE_PATH = BASE_DIR / "artifacts" / "teams_state.json"
+LOGOS_DIR = BASE_DIR / "assets" / "logos"
 
-# Kode 3 huruf & warna identitas klub EPL
 TEAM_META: dict[str, tuple[str, str, str]] = {
-    # Nama Tim: (Kode, Warna Latar, Warna Teks)
     "Arsenal": ("ARS", "#EF0107", "#FFFFFF"),
     "Aston Villa": ("AVL", "#670E36", "#FFFFFF"),
     "Bournemouth": ("BOU", "#DA291C", "#FFFFFF"),
@@ -42,26 +43,122 @@ TEAM_META: dict[str, tuple[str, str, str]] = {
     "Chelsea": ("CHE", "#034694", "#FFFFFF"),
     "Crystal Palace": ("CRY", "#1B458F", "#FFFFFF"),
     "Everton": ("EVE", "#003399", "#FFFFFF"),
-    "Fulham": ("FUL", "#111827", "#FFFFFF"),
+    "Fulham": ("FUL", "#334155", "#FFFFFF"),
     "Huddersfield": ("HUD", "#0E63AD", "#FFFFFF"),
     "Ipswich": ("IPS", "#0044A9", "#FFFFFF"),
     "Leeds": ("LEE", "#1D428A", "#FFFFFF"),
     "Leicester": ("LEI", "#003090", "#FFFFFF"),
-    "Liverpool": ("LIV", "#8B1A1A", "#FFFFFF"),
+    "Liverpool": ("LIV", "#C8102E", "#FFFFFF"),
     "Luton": ("LUT", "#F78F1E", "#FFFFFF"),
     "Man City": ("MCI", "#6CABDD", "#0F172A"),
     "Man United": ("MUN", "#DA291C", "#FFFFFF"),
-    "Newcastle": ("NEW", "#241F20", "#FFFFFF"),
+    "Newcastle": ("NEW", "#334155", "#FFFFFF"),
     "Norwich": ("NOR", "#00A650", "#FFFFFF"),
     "Nott'm Forest": ("NFO", "#DD0000", "#FFFFFF"),
     "Sheffield United": ("SHU", "#EE2737", "#FFFFFF"),
     "Southampton": ("SOU", "#D71920", "#FFFFFF"),
-    "Tottenham": ("TOT", "#132257", "#FFFFFF"),
+    "Tottenham": ("TOT", "#1E293B", "#FFFFFF"),
     "Watford": ("WAT", "#FBEE23", "#0F172A"),
     "West Brom": ("WBA", "#122F67", "#FFFFFF"),
     "West Ham": ("WHU", "#7A263A", "#FFFFFF"),
     "Wolves": ("WOL", "#FDB913", "#0F172A"),
 }
+
+
+# (primary_signature_color, secondary_signature_color) — warna ciri khas resmi masing-masing klub
+# Jika kedua tim memiliki warna utama dari keluarga warna yang sama (mis. Merah vs Merah atau Biru vs Biru),
+# maka tim tamu otomatis menggunakan warna ciri khas keduanya (secondary crest/kit color).
+TEAM_COLORS: dict[str, tuple[str, str]] = {
+    "Arsenal": ("#EF0107", "#EAB308"),          # Cannon Red / Gold-Yellow
+    "Aston Villa": ("#7A1E48", "#67B7E1"),      # Claret / Villa Sky Blue
+    "Bournemouth": ("#DA291C", "#F59E0B"),      # Cherries Red / Gold Accent
+    "Brentford": ("#E30613", "#FBBF24"),        # Bees Red / Bee Amber-Yellow
+    "Brighton": ("#0057B8", "#FACC15"),         # Seagulls Royal Blue / Gold Beak
+    "Burnley": ("#6C1D45", "#8FD3F4"),          # Clarets / Sky Blue
+    "Cardiff": ("#0070B5", "#EF4444"),          # Bluebirds Blue / Welsh Dragon Red
+    "Chelsea": ("#034694", "#EAB308"),          # Chelsea Royal Blue / Lion Gold
+    "Crystal Palace": ("#1B458F", "#C4122E"),   # Eagles Blue / Palace Red
+    "Everton": ("#003399", "#F59E0B"),          # Everton Royal Blue / Amber-Gold
+    "Fulham": ("#F8FAFC", "#CC0000"),           # Cottagers Lilywhite / Fulham Red
+    "Huddersfield": ("#0E63AD", "#FACC15"),     # Terriers Blue / Gold Crest
+    "Ipswich": ("#3A64A3", "#DE2C37"),          # Tractor Boys Blue / Punch Red
+    "Leeds": ("#FFCD00", "#1D428A"),            # Leeds Yellow / Leeds Royal Blue
+    "Leicester": ("#0053A0", "#FDBE11"),        # Foxes Blue / Foxes Gold
+    "Liverpool": ("#C8102E", "#00B2A9"),        # Liverpool Red / Liverbird Teal-Green
+    "Luton": ("#F78F1E", "#1E3A8A"),            # Hatters Orange / Navy Blue
+    "Man City": ("#6CABDD", "#F43F5E"),         # City Sky Blue / Lancashire Rose Red
+    "Man United": ("#DA291C", "#FBE122"),       # Red Devils Red / Devil Gold-Yellow
+    "Newcastle": ("#E2E8F0", "#00B6F1"),        # Magpies White-Silver / Crest Sky Blue
+    "Norwich": ("#00A650", "#FFF200"),          # Canaries Green / Canaries Yellow
+    "Nott'm Forest": ("#DD0000", "#F8FAFC"),    # Garibaldi Red / Forest White
+    "Sheffield United": ("#EE2737", "#FACC15"), # Blades Red / Crossed Swords Gold
+    "Southampton": ("#D71920", "#FACC15"),      # Saints Red / Halo Gold
+    "Tottenham": ("#F8FAFC", "#38BDF8"),        # Spurs Lilywhite / Navy-Blue Accent
+    "Watford": ("#FBEE23", "#ED2127"),          # Hornets Yellow / Hornets Red
+    "West Brom": ("#1D428A", "#E2E8F0"),        # Baggies Navy-Blue / White Stripes
+    "West Ham": ("#7A263A", "#1BB1E7"),         # Irons Claret / Irons Sky Blue
+    "Wolves": ("#FDB913", "#EF4444"),           # Wolves Old Gold / Red-Orange Accent
+}
+
+
+def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
+    h = hex_color.lstrip("#")
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+
+
+def _color_distance(c1: str, c2: str) -> float:
+    """Menghitung jarak persepsi warna (weighted Euclidean RGB)."""
+    r1, g1, b1 = _hex_to_rgb(c1)
+    r2, g2, b2 = _hex_to_rgb(c2)
+    rmean = (r1 + r2) / 2.0
+    dr, dg, db = r1 - r2, g1 - g2, b1 - b2
+    return (((2 + rmean / 256.0) * dr * dr) + 4 * dg * dg + ((2 + (255 - rmean) / 256.0) * db * db)) ** 0.5
+
+
+def _color_family(hex_color: str) -> str:
+    """Mengelompokkan warna ke dalam keluarga warna agar warna sejenis (mis. sesama merah/biru) tidak bentrok."""
+    r, g, b = _hex_to_rgb(hex_color)
+    if r > 200 and g > 200 and b > 200:
+        return "white"
+    if r > 200 and g > 150 and b < 80:
+        return "yellow_gold"
+    if r > 200 and 90 <= g <= 165 and b < 60:
+        return "orange"
+    if g > 140 and g > r and g > b:
+        return "green"
+    if b > 170 and g > 130 and r < 150:
+        return "sky_cyan"
+    if r > 100 and b < 110 and g < 80:
+        return "red_claret"
+    if b > 110 and b > r:
+        return "blue"
+    return "other"
+
+
+def _hex_to_rgba(hex_color: str, alpha: float) -> str:
+    r, g, b = _hex_to_rgb(hex_color)
+    return f"rgba({r}, {g}, {b}, {alpha})"
+
+
+def resolve_match_colors(home_team: str, away_team: str) -> tuple[str, str]:
+    """
+    Mengembalikan (home_color, away_color) sesuai warna ciri khas tim.
+    Jika warna utama kedua tim sama/mirip (satu keluarga warna atau jarak RGB dekat),
+    tim tamu otomatis memakai warna ciri khas keduanya.
+    """
+    h_prim, _ = TEAM_COLORS.get(home_team, ("#10B981", "#34D399"))
+    a_prim, a_alt = TEAM_COLORS.get(away_team, ("#3B82F6", "#FACC15"))
+
+    same_family = _color_family(h_prim) == _color_family(a_prim)
+    too_close = _color_distance(h_prim, a_prim) < 175
+
+    if same_family or too_close:
+        if _color_family(h_prim) != _color_family(a_alt) and _color_distance(h_prim, a_alt) >= 145:
+            return h_prim, a_alt
+        for fallback in ("#FACC15", "#38BDF8", "#10B981", "#F43F5E", "#F8FAFC"):
+            if _color_family(h_prim) != _color_family(fallback) and _color_distance(h_prim, fallback) >= 170:
+                return h_prim, fallback
+    return h_prim, a_prim
 
 
 @st.cache_data
@@ -75,35 +172,61 @@ def fmt_id(val: float, decimals: int = 1) -> str:
     return f"{val:.{decimals}f}".replace(".", ",")
 
 
+def render_html(raw_html: str) -> None:
+    """Render HTML murni tanpa terpotong aturan indentasi 4-spasi Markdown."""
+    cleaned = "\n".join(line.strip() for line in raw_html.splitlines() if line.strip())
+    st.markdown(cleaned, unsafe_allow_html=True)
+
+
+@st.cache_data
+def get_team_logo_b64(team: str) -> str | None:
+    """Membaca file logo PNG lokal dari folder assets/logos dan mengubahnya ke Base64."""
+    fname = team.lower().replace("'", "").replace(" ", "_") + ".png"
+    logo_path = LOGOS_DIR / fname
+    if logo_path.exists():
+        return base64.b64encode(logo_path.read_bytes()).decode("ascii")
+    return None
+
+
 def team_badge_html(team: str, size: int = 28) -> str:
-    code, bg, fg = TEAM_META.get(team, (team[:3].upper(), "#37003C", "#FFFFFF"))
+    b64 = get_team_logo_b64(team)
+    if b64:
+        return (
+            f'<img src="data:image/png;base64,{b64}" alt="{team}" '
+            f'style="width:{size}px;height:{size}px;object-fit:contain;flex-shrink:0;'
+            f'vertical-align:middle;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.45));" />'
+        )
+    code, bg, fg = TEAM_META.get(team, (team[:3].upper(), "#7C3AED", "#FFFFFF"))
     font_size = max(9, int(size * 0.34))
     return (
         f'<span style="display:inline-flex;align-items:center;justify-content:center;'
         f'width:{size}px;height:{size}px;border-radius:9999px;background:{bg};color:{fg};'
         f'font-size:{font_size}px;font-weight:800;letter-spacing:-0.02em;flex-shrink:0;'
-        f'box-shadow:0 1px 2px rgba(15,23,42,0.12);">{code}</span>'
+        f'box-shadow:0 1px 3px rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.12);">{code}</span>'
     )
 
 
 def last5_badges_html(results: list[str]) -> str:
     color_map = {
         "M": ("#10B981", "#FFFFFF"),
-        "S": ("#64748B", "#FFFFFF"),
+        "S": ("#475569", "#F8FAFC"),
         "K": ("#EF4444", "#FFFFFF"),
     }
-    pills = []
-    for r in results:
-        bg, fg = color_map.get(r, ("#94A3B8", "#FFFFFF"))
-        pills.append(
-            f'<span style="display:inline-flex;align-items:center;justify-content:center;'
-            f'width:26px;height:26px;border-radius:9999px;background:{bg};color:{fg};'
-            f'font-size:11px;font-weight:700;">{r}</span>'
-        )
+    pills = [
+        f'<span style="display:inline-flex;align-items:center;justify-content:center;'
+        f'width:26px;height:26px;border-radius:9999px;background:{color_map.get(r, ("#475569", "#FFFFFF"))[0]};'
+        f'color:{color_map.get(r, ("#475569", "#FFFFFF"))[1]};font-size:11px;font-weight:700;">{r}</span>'
+        for r in results
+    ]
     return '<div style="display:inline-flex;gap:6px;align-items:center;">' + "".join(pills) + "</div>"
 
 
-def build_narrative(res: dict[str, Any], odds_used: bool) -> dict[str, str]:
+def build_narrative(
+    res: dict[str, Any],
+    odds_used: bool,
+    home_color: str = "#10B981",
+    away_color: str = "#3B82F6",
+) -> dict[str, str]:
     """Menyusun ringkasan dan 3 kartu alasan dinamis dari hasil inferensi model."""
     home = res["match"]["home_team"]
     away = res["match"]["away_team"]
@@ -121,26 +244,25 @@ def build_narrative(res: dict[str, Any], odds_used: bool) -> dict[str, str]:
     elo_diff = hc["elo"] - ac["elo"]
     h_wins = hc["last5_results"].count("M")
     a_wins = ac["last5_results"].count("M")
-
-    # 1. Headline & badge utama
     margin = p_h - p_a
+
     if p_h >= p_a and p_h >= p_d and margin >= 0.06:
         badge_text = "Tuan Rumah Lebih Diunggulkan"
-        badge_bg, badge_fg, badge_dot = "#ECFDF5", "#047857", "#10B981"
+        badge_bg, badge_fg, badge_dot = _hex_to_rgba(home_color, 0.18), home_color, home_color
         headline = f"{home} Lebih Diunggulkan Menang"
     elif p_a > p_h and p_a >= p_d and (-margin) >= 0.06:
         badge_text = "Tim Tamu Lebih Diunggulkan"
-        badge_bg, badge_fg, badge_dot = "#EFF6FF", "#1D4ED8", "#3B82F6"
+        badge_bg, badge_fg, badge_dot = _hex_to_rgba(away_color, 0.18), away_color, away_color
         headline = f"{away} Lebih Diunggulkan Menang"
     else:
         badge_text = "Laga Diprediksi Ketat"
-        badge_bg, badge_fg, badge_dot = "#F1F5F9", "#334155", "#64748B"
-        if p_h >= p_a:
-            headline = f"Laga Ketat, {home} Sedikit Lebih Berpeluang"
-        else:
-            headline = f"Laga Ketat, {away} Sedikit Lebih Berpeluang"
+        badge_bg, badge_fg, badge_dot = "rgba(148, 163, 184, 0.15)", "#CBD5E1", "#94A3B8"
+        headline = (
+            f"Laga Ketat, {home} Sedikit Lebih Berpeluang"
+            if p_h >= p_a
+            else f"Laga Ketat, {away} Sedikit Lebih Berpeluang"
+        )
 
-    # 2. Ringkasan paragraf utama
     if margin >= 0.06:
         fav_sentence = (
             f"{home} lebih dijagokan karena bermain di kandang sendiri"
@@ -173,7 +295,6 @@ def build_narrative(res: dict[str, Any], odds_used: bool) -> dict[str, str]:
     odds_note = " Sinyal pasar dari Odds B365 juga ikut diperhitungkan dalam probabilitas akhir." if odds_used else ""
     summary = fav_sentence + goal_sentence + odds_note
 
-    # 3. Kartu Alasan 1: Faktor Kandang & Kekuatan Tim
     if abs(elo_diff) <= 35:
         card1 = (
             f"Bermain di hadapan pendukung sendiri memberi dorongan ekstra bagi {home} "
@@ -190,7 +311,6 @@ def build_narrative(res: dict[str, Any], odds_used: bool) -> dict[str, str]:
             f"({ac['strength_score']:.0f}/100 dibanding {hc['strength_score']:.0f}/100)."
         )
 
-    # 4. Kartu Alasan 2: Tren 5 Laga Terakhir
     if hc["roll5_pts"] > ac["roll5_pts"] + 0.15:
         card2 = (
             f"{home} meraih {h_wins} kemenangan dari 5 laga terakhir (rata-rata {fmt_id(hc['roll5_pts'], 1)} poin/laga), "
@@ -207,7 +327,6 @@ def build_narrative(res: dict[str, Any], odds_used: bool) -> dict[str, str]:
             f"dan {away} mencatat {a_wins} kemenangan ({fmt_id(ac['roll5_pts'], 1)} poin/laga)."
         )
 
-    # 5. Kartu Alasan 3: Adu Serangan vs Pertahanan
     avg_gf_both = (hc["roll5_gf"] + ac["roll5_gf"]) / 2
     if avg_gf_both >= 1.6 and over25 >= 0.52:
         card3 = (
@@ -239,22 +358,23 @@ def build_narrative(res: dict[str, Any], odds_used: bool) -> dict[str, str]:
 
 
 # ---------------------------------------------------------------------------
-# Custom CSS — Mengikuti Referensi Desain Desktop (1440x1024)
+# Custom CSS — Dark Mode
 # ---------------------------------------------------------------------------
-st.markdown(
+render_html(
     """
     <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
     html, body, [class*="css"] {
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        color: #F8FAFC;
     }
 
     .stApp {
-        background-color: #F8FAFC;
+        background-color: #0B0F19;
+        background-image: radial-gradient(ellipse 80% 45% at 50% -15%, rgba(124, 58, 237, 0.16), transparent);
     }
 
-    /* Rapi & terpusat seperti layout 1440px */
     .block-container {
         max-width: 1180px;
         padding-top: 1.6rem !important;
@@ -263,7 +383,6 @@ st.markdown(
         padding-right: 2rem !important;
     }
 
-    /* Sembunyikan chrome bawaan Streamlit agar tampil bersih */
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
     header[data-testid="stHeader"] {
@@ -271,66 +390,61 @@ st.markdown(
         height: 0.5rem;
     }
 
-    /* Card container Streamlit */
     div[data-testid="stVerticalBlockBorderWrapper"] {
-        background: #FFFFFF;
-        border: 1px solid #E2E8F0 !important;
+        background: #111827 !important;
+        border: 1px solid #1E293B !important;
         border-radius: 16px !important;
         padding: 1.25rem 1.5rem !important;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
         margin-bottom: 1rem;
     }
 
-    /* Selectbox styling */
     div[data-baseweb="select"] > div {
-        background-color: #FFFFFF !important;
-        border: 1px solid #CBD5E1 !important;
+        background-color: #1E293B !important;
+        border: 1px solid #334155 !important;
         border-radius: 12px !important;
         min-height: 46px !important;
         font-weight: 600 !important;
-        color: #0F172A !important;
+        color: #F8FAFC !important;
         transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
     div[data-baseweb="select"] > div:hover {
-        border-color: #94A3B8 !important;
+        border-color: #475569 !important;
     }
     div[data-baseweb="select"] > div:focus-within {
-        border-color: #37003C !important;
-        box-shadow: 0 0 0 2px rgba(55, 0, 60, 0.12) !important;
+        border-color: #8B5CF6 !important;
+        box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.25) !important;
     }
 
-    /* Tombol Utama (Lihat Prediksi) */
     button[kind="primary"] {
-        background-color: #37003C !important;
+        background: linear-gradient(135deg, #7C3AED, #6D28D9) !important;
         color: #FFFFFF !important;
-        border: none !important;
+        border: 1px solid rgba(167, 139, 250, 0.3) !important;
         border-radius: 12px !important;
         height: 46px !important;
         font-weight: 700 !important;
         font-size: 0.92rem !important;
         letter-spacing: -0.01em;
-        transition: background-color 0.15s ease, transform 0.1s ease;
+        box-shadow: 0 2px 10px rgba(124, 58, 237, 0.3);
     }
     button[kind="primary"]:hover {
-        background-color: #4D0054 !important;
+        background: linear-gradient(135deg, #8B5CF6, #7C3AED) !important;
     }
 
-    /* Tombol Sekunder (Swap & Reset) */
     button[kind="secondary"] {
-        background-color: #F8FAFC !important;
-        color: #334155 !important;
-        border: 1px solid #CBD5E1 !important;
+        background-color: #1E293B !important;
+        color: #E2E8F0 !important;
+        border: 1px solid #334155 !important;
         border-radius: 12px !important;
         height: 46px !important;
         font-weight: 600 !important;
     }
     button[kind="secondary"]:hover {
-        background-color: #F1F5F9 !important;
-        border-color: #94A3B8 !important;
-        color: #0F172A !important;
+        background-color: #334155 !important;
+        border-color: #475569 !important;
+        color: #FFFFFF !important;
     }
 
-    /* Expander Opsional */
     div[data-testid="stExpander"] {
         border: none !important;
         background: transparent !important;
@@ -344,19 +458,18 @@ st.markdown(
         padding: 0.2rem 0 !important;
         font-size: 0.85rem !important;
         font-weight: 600 !important;
-        color: #334155 !important;
+        color: #94A3B8 !important;
     }
     div[data-testid="stExpander"] summary:hover {
-        color: #37003C !important;
+        color: #DDD6FE !important;
     }
 
-    /* Custom HTML Cards */
     .epl-card {
-        background: #FFFFFF;
-        border: 1px solid #E2E8F0;
+        background: #111827;
+        border: 1px solid #1E293B;
         border-radius: 16px;
         padding: 1.5rem 1.75rem;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
         margin-bottom: 1.15rem;
     }
 
@@ -369,13 +482,13 @@ st.markdown(
     .kpi-box {
         border-radius: 12px;
         padding: 1.1rem 1.2rem;
-        border: 1px solid #E2E8F0;
-        background: #F8FAFC;
+        border: 1px solid #1E293B;
+        background: #1E293B;
         position: relative;
     }
     .kpi-box.featured {
-        background: #FAF5FF;
-        border-color: #E9D5FF;
+        background: linear-gradient(135deg, rgba(124, 58, 237, 0.18), rgba(88, 28, 135, 0.12));
+        border-color: rgba(167, 139, 250, 0.35);
     }
     .kpi-top {
         display: flex;
@@ -386,10 +499,10 @@ st.markdown(
     .kpi-label {
         font-size: 0.8rem;
         font-weight: 600;
-        color: #64748B;
+        color: #94A3B8;
     }
     .kpi-box.featured .kpi-label {
-        color: #581C87;
+        color: #DDD6FE;
     }
     .kpi-icon {
         width: 26px;
@@ -404,19 +517,22 @@ st.markdown(
     .kpi-value {
         font-size: 1.18rem;
         font-weight: 800;
-        color: #0F172A;
+        color: #F8FAFC;
         line-height: 1.25;
         margin-bottom: 0.35rem;
     }
     .kpi-value.score-big {
         font-size: 1.85rem;
-        color: #37003C;
+        color: #F5F3FF;
         letter-spacing: 0.02em;
     }
     .kpi-sub {
         font-size: 0.78rem;
-        color: #64748B;
+        color: #94A3B8;
         line-height: 1.4;
+    }
+    .kpi-sub strong {
+        color: #E2E8F0;
     }
 
     .reason-grid {
@@ -426,8 +542,8 @@ st.markdown(
         margin-top: 1.1rem;
     }
     .reason-box {
-        background: #F8FAFC;
-        border: 1px solid #E2E8F0;
+        background: #1E293B;
+        border: 1px solid #334155;
         border-radius: 12px;
         padding: 1rem 1.15rem;
     }
@@ -450,21 +566,20 @@ st.markdown(
     .reason-title {
         font-size: 0.85rem;
         font-weight: 700;
-        color: #0F172A;
+        color: #F8FAFC;
     }
     .reason-text {
         font-size: 0.8rem;
-        color: #475569;
+        color: #CBD5E1;
         line-height: 1.5;
     }
 
-    /* Tabel Perbandingan Kondisi Tim */
     .comp-row {
         display: grid;
         grid-template-columns: 1fr 1.35fr 1fr;
         align-items: center;
         padding: 0.9rem 0;
-        border-top: 1px solid #F1F5F9;
+        border-top: 1px solid #1E293B;
         gap: 0.75rem;
     }
     .comp-row.header-row {
@@ -490,25 +605,25 @@ st.markdown(
     .comp-metric-title {
         font-size: 0.84rem;
         font-weight: 700;
-        color: #0F172A;
+        color: #F8FAFC;
     }
     .comp-metric-sub {
         font-size: 0.73rem;
-        color: #94A3B8;
+        color: #64748B;
         margin-top: 2px;
     }
     .comp-val {
         font-size: 0.96rem;
         font-weight: 800;
-        color: #0F172A;
+        color: #E2E8F0;
     }
-    .comp-val.home-win { color: #059669; }
-    .comp-val.away-win { color: #2563EB; }
+    .comp-val.home-win { color: #34D399; }
+    .comp-val.away-win { color: #60A5FA; }
 
     .strength-bar-wrap {
         width: 120px;
         height: 7px;
-        background: #E2E8F0;
+        background: #1E293B;
         border-radius: 9999px;
         overflow: hidden;
     }
@@ -526,8 +641,7 @@ st.markdown(
         }
     }
     </style>
-    """,
-    unsafe_allow_html=True,
+    """
 )
 
 
@@ -556,26 +670,25 @@ def swap_teams() -> None:
 # ---------------------------------------------------------------------------
 # Header Atas
 # ---------------------------------------------------------------------------
-st.markdown(
+render_html(
     """
     <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.75rem;margin-bottom:1.15rem;">
         <div>
-            <div style="font-size:1.75rem;font-weight:800;color:#37003C;letter-spacing:-0.025em;line-height:1.15;">
+            <div style="font-size:1.75rem;font-weight:800;color:#F8FAFC;letter-spacing:-0.025em;line-height:1.15;">
                 Prediksi Pertandingan Liga Inggris
             </div>
-            <div style="font-size:0.88rem;color:#64748B;margin-top:0.25rem;">
+            <div style="font-size:0.88rem;color:#94A3B8;margin-top:0.25rem;">
                 Cek peluang menang, perkiraan skor, dan alasannya secara cepat sebelum laga dimulai.
             </div>
         </div>
-        <div style="display:inline-flex;align-items:center;gap:0.45rem;background:#F3E8F6;color:#37003C;
+        <div style="display:inline-flex;align-items:center;gap:0.45rem;background:rgba(139, 92, 246, 0.15);color:#DDD6FE;
                     padding:0.42rem 0.9rem;border-radius:9999px;font-size:0.78rem;font-weight:700;
-                    border:1px solid #E9D5FF;">
-            <span style="width:7px;height:7px;border-radius:9999px;background:#37003C;display:inline-block;"></span>
+                    border:1px solid rgba(139, 92, 246, 0.35);">
+            <span style="width:7px;height:7px;border-radius:9999px;background:#A78BFA;display:inline-block;"></span>
             Premier League &middot; Analisis Pra-Pertandingan
         </div>
     </div>
-    """,
-    unsafe_allow_html=True,
+    """
 )
 
 
@@ -590,19 +703,21 @@ if st.session_state.away_team not in team_options:
 
 with st.container(border=True):
     c_home, c_swap, c_away, c_btn = st.columns([4.15, 0.65, 4.15, 1.85], gap="small")
+    preview_h_color, preview_a_color = resolve_match_colors(
+        st.session_state.home_team, st.session_state.away_team
+    )
 
     with c_home:
-        h_badge = team_badge_html(st.session_state.home_team, size=20)
-        st.markdown(
+        h_badge = team_badge_html(st.session_state.home_team, size=24)
+        render_html(
             f"""
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem;">
-                <span style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:600;color:#475569;">
+                <span style="display:inline-flex;align-items:center;gap:7px;font-size:0.8rem;font-weight:600;color:#CBD5E1;">
                     {h_badge} Tuan Rumah (Kandang)
                 </span>
-                <span style="font-size:0.76rem;font-weight:700;color:#059669;">Main di Kandang</span>
+                <span style="font-size:0.76rem;font-weight:700;color:{preview_h_color};">Main di Kandang</span>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
         st.selectbox(
             "Tuan Rumah",
@@ -612,7 +727,7 @@ with st.container(border=True):
         )
 
     with c_swap:
-        st.markdown('<div style="height:26px;"></div>', unsafe_allow_html=True)
+        render_html('<div style="height:26px;"></div>')
         st.button(
             "⇄",
             on_click=swap_teams,
@@ -621,17 +736,16 @@ with st.container(border=True):
         )
 
     with c_away:
-        a_badge = team_badge_html(st.session_state.away_team, size=20)
-        st.markdown(
+        a_badge = team_badge_html(st.session_state.away_team, size=24)
+        render_html(
             f"""
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem;">
-                <span style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:600;color:#475569;">
+                <span style="display:inline-flex;align-items:center;gap:7px;font-size:0.8rem;font-weight:600;color:#CBD5E1;">
                     {a_badge} Tim Tamu (Tandang)
                 </span>
-                <span style="font-size:0.76rem;font-weight:700;color:#2563EB;">Main Tandang</span>
+                <span style="font-size:0.76rem;font-weight:700;color:{preview_a_color};">Main Tandang</span>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
         st.selectbox(
             "Tim Tamu",
@@ -641,13 +755,10 @@ with st.container(border=True):
         )
 
     with c_btn:
-        st.markdown('<div style="height:26px;"></div>', unsafe_allow_html=True)
+        render_html('<div style="height:26px;"></div>')
         st.button("Lihat Prediksi", type="primary", use_container_width=True)
 
-    st.markdown(
-        '<hr style="margin:0.85rem 0 0.55rem 0;border:none;border-top:1px solid #F1F5F9;">',
-        unsafe_allow_html=True,
-    )
+    render_html('<hr style="margin:0.85rem 0 0.55rem 0;border:none;border-top:1px solid #1E293B;">')
 
     home_team = st.session_state.home_team
     away_team = st.session_state.away_team
@@ -800,9 +911,14 @@ with st.container(border=True):
                             key=f"sot_a_{away_team}",
                         )
 
-                    # Hitung ulang strength_score proporsional terhadap perubahan Elo (skala 50-95)
-                    h_str = round(min(99.0, max(45.0, float(h_default["strength_score"]) + (h_elo - float(h_default["elo"])) / 10.0)), 1)
-                    a_str = round(min(99.0, max(45.0, float(a_default["strength_score"]) + (a_elo - float(a_default["elo"])) / 10.0)), 1)
+                    h_str = round(
+                        min(99.0, max(45.0, float(h_default["strength_score"]) + (h_elo - float(h_default["elo"])) / 10.0)),
+                        1,
+                    )
+                    a_str = round(
+                        min(99.0, max(45.0, float(a_default["strength_score"]) + (a_elo - float(a_default["elo"])) / 10.0)),
+                        1,
+                    )
 
                     overrides_input = {
                         "home": {
@@ -837,9 +953,8 @@ with st.container(border=True):
         if overrides_input is not None:
             status_parts.append("Kondisi tim disesuaikan")
         status_label = " · ".join(status_parts) if status_parts else "Menggunakan data performa otomatis terbaru"
-        st.markdown(
-            f'<div style="text-align:right;font-size:0.78rem;color:#94A3B8;padding-top:0.35rem;">{status_label}</div>',
-            unsafe_allow_html=True,
+        render_html(
+            f'<div style="text-align:right;font-size:0.78rem;color:#64748B;padding-top:0.35rem;">{status_label}</div>'
         )
 
 
@@ -860,7 +975,7 @@ result = predict_match(
 probs = result["probabilities"]
 pct_h = round(probs["H"] * 100)
 pct_d = round(probs["D"] * 100)
-pct_a = 100 - pct_h - pct_d  # Pastikan tampilan persentase bulat selalu berjumlah 100%
+pct_a = 100 - pct_h - pct_d
 
 lam_h = result["expected_goals"]["lambda_home"]
 lam_a = result["expected_goals"]["lambda_away"]
@@ -869,26 +984,29 @@ over_2_5_pct = round(result["over_2_5_prob"] * 100)
 btts_pct = round(result["btts_prob"] * 100)
 
 if over_2_5_pct >= 55:
-    goal_label = "Cenderung Banyak Gol"
-    goal_color = "#059669"
+    goal_label, goal_color = "Cenderung Banyak Gol", "#34D399"
 elif over_2_5_pct >= 45:
-    goal_label = "Jumlah Gol Seimbang"
-    goal_color = "#475569"
+    goal_label, goal_color = "Jumlah Gol Seimbang", "#CBD5E1"
 else:
-    goal_label = "Cenderung Sedikit Gol"
-    goal_color = "#2563EB"
+    goal_label, goal_color = "Cenderung Sedikit Gol", "#60A5FA"
 
 if btts_pct >= 55:
-    btts_label = "Kemungkinan Besar Ya"
-    btts_color = "#2563EB"
+    btts_label, btts_color = "Kemungkinan Besar Ya", "#60A5FA"
 elif btts_pct >= 45:
-    btts_label = "Peluang Berimbang"
-    btts_color = "#475569"
+    btts_label, btts_color = "Peluang Berimbang", "#CBD5E1"
 else:
-    btts_label = "Cenderung Tidak"
-    btts_color = "#64748B"
+    btts_label, btts_color = "Cenderung Tidak", "#94A3B8"
 
-narrative = build_narrative(result, odds_used=(odds_input is not None))
+home_color, away_color = resolve_match_colors(home_team, away_team)
+home_badge_bg = _hex_to_rgba(home_color, 0.16)
+away_badge_bg = _hex_to_rgba(away_color, 0.16)
+
+narrative = build_narrative(
+    result,
+    odds_used=(odds_input is not None),
+    home_color=home_color,
+    away_color=away_color,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -900,17 +1018,17 @@ s2 = f"{top_scores[2]['home_goals']} - {top_scores[2]['away_goals']}"
 
 mode_pill = (
     '<span style="display:inline-flex;align-items:center;padding:0.18rem 0.6rem;border-radius:9999px;'
-    'background:#F3E8F6;color:#37003C;font-size:0.72rem;font-weight:700;">Mode 12 Fitur &middot; Odds B365</span>'
+    'background:rgba(139, 92, 246, 0.18);color:#DDD6FE;font-size:0.72rem;font-weight:700;">Mode 12 Fitur &middot; Odds B365</span>'
     if result["mode"] == "with_odds"
     else ""
 )
 
-st.markdown(
+render_html(
     f"""
     <div class="epl-card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
             <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">
-                <span style="font-size:0.72rem;font-weight:700;letter-spacing:0.06em;color:#94A3B8;text-transform:uppercase;">
+                <span style="font-size:0.72rem;font-weight:700;letter-spacing:0.06em;color:#64748B;text-transform:uppercase;">
                     HASIL PREDIKSI UTAMA
                 </span>
                 <span style="display:inline-flex;align-items:center;gap:0.38rem;padding:0.2rem 0.68rem;border-radius:9999px;
@@ -920,56 +1038,50 @@ st.markdown(
                 </span>
                 {mode_pill}
             </div>
-            <div style="font-size:0.84rem;font-weight:700;color:#475569;">
-                {home_team} vs {away_team}
+            <div style="display:inline-flex;align-items:center;gap:0.45rem;font-size:0.84rem;font-weight:700;color:#94A3B8;">
+                {team_badge_html(home_team, size=22)}
+                <span>{home_team} vs {away_team}</span>
+                {team_badge_html(away_team, size=22)}
             </div>
         </div>
-
-        <div style="font-size:1.45rem;font-weight:800;color:#0F172A;letter-spacing:-0.02em;margin:0.55rem 0 0.9rem 0;">
+        <div style="font-size:1.45rem;font-weight:800;color:#F8FAFC;letter-spacing:-0.02em;margin:0.55rem 0 0.9rem 0;">
             {narrative['headline']}
         </div>
-
-        <!-- Stacked Horizontal Probability Bar -->
-        <div style="display:flex;width:100%;height:12px;border-radius:9999px;overflow:hidden;background:#E2E8F0;">
-            <div style="width:{probs['H']*100:.2f}%;background:#10B981;"></div>
-            <div style="width:{probs['D']*100:.2f}%;background:#64748B;"></div>
-            <div style="width:{probs['A']*100:.2f}%;background:#3B82F6;"></div>
+        <div style="display:flex;width:100%;height:12px;border-radius:9999px;overflow:hidden;background:#1E293B;">
+            <div style="width:{probs['H']*100:.2f}%;background:{home_color};transition:width 0.3s ease;"></div>
+            <div style="width:{probs['D']*100:.2f}%;background:#64748B;transition:width 0.3s ease;"></div>
+            <div style="width:{probs['A']*100:.2f}%;background:{away_color};transition:width 0.3s ease;"></div>
         </div>
-
-        <!-- Legend -->
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;
                     margin-top:0.65rem;font-size:0.82rem;font-weight:700;">
-            <div style="display:inline-flex;align-items:center;gap:0.45rem;color:#0F172A;">
-                <span style="width:8px;height:8px;border-radius:9999px;background:#10B981;"></span>
-                {home_team} Menang &mdash; <span style="color:#059669;">{pct_h}%</span>
+            <div style="display:inline-flex;align-items:center;gap:0.45rem;color:#E2E8F0;">
+                <span style="width:8px;height:8px;border-radius:9999px;background:{home_color};"></span>
+                {home_team} Menang &mdash; <span style="color:{home_color};">{pct_h}%</span>
             </div>
-            <div style="display:inline-flex;align-items:center;gap:0.45rem;color:#0F172A;">
+            <div style="display:inline-flex;align-items:center;gap:0.45rem;color:#E2E8F0;">
                 <span style="width:8px;height:8px;border-radius:9999px;background:#64748B;"></span>
-                Seri &mdash; <span style="color:#475569;">{pct_d}%</span>
+                Seri &mdash; <span style="color:#94A3B8;">{pct_d}%</span>
             </div>
-            <div style="display:inline-flex;align-items:center;gap:0.45rem;color:#0F172A;">
-                <span style="width:8px;height:8px;border-radius:9999px;background:#3B82F6;"></span>
-                {away_team} Menang &mdash; <span style="color:#2563EB;">{pct_a}%</span>
+            <div style="display:inline-flex;align-items:center;gap:0.45rem;color:#E2E8F0;">
+                <span style="width:8px;height:8px;border-radius:9999px;background:{away_color};"></span>
+                {away_team} Menang &mdash; <span style="color:{away_color};">{pct_a}%</span>
             </div>
         </div>
-
-        <!-- 3 KPI Cards -->
         <div class="kpi-grid">
             <div class="kpi-box featured">
                 <div class="kpi-top">
                     <span class="kpi-label">Perkiraan Skor Paling Mungkin</span>
-                    <span class="kpi-icon" style="background:#F3E8FF;color:#6B21A8;">&#9678;</span>
+                    <span class="kpi-icon" style="background:rgba(139, 92, 246, 0.25);color:#DDD6FE;">&#9678;</span>
                 </div>
                 <div class="kpi-value score-big">{s0}</div>
                 <div class="kpi-sub">
                     Alternatif terdekat: <strong>{s1}</strong> dan <strong>{s2}</strong>
                 </div>
             </div>
-
             <div class="kpi-box">
                 <div class="kpi-top">
                     <span class="kpi-label">Perkiraan Jumlah Gol</span>
-                    <span class="kpi-icon" style="background:#ECFDF5;color:#059669;">&#9889;</span>
+                    <span class="kpi-icon" style="background:rgba(16, 185, 129, 0.18);color:#34D399;">&#9889;</span>
                 </div>
                 <div class="kpi-value">{goal_label}</div>
                 <div class="kpi-sub">
@@ -977,11 +1089,10 @@ st.markdown(
                     <br>Expected Goals (xG): <strong>{fmt_id(lam_h, 2)} &ndash; {fmt_id(lam_a, 2)}</strong>
                 </div>
             </div>
-
             <div class="kpi-box">
                 <div class="kpi-top">
                     <span class="kpi-label">Kedua Tim Cetak Gol</span>
-                    <span class="kpi-icon" style="background:#EFF6FF;color:#2563EB;">&#10003;</span>
+                    <span class="kpi-icon" style="background:rgba(59, 130, 246, 0.18);color:#60A5FA;">&#10003;</span>
                 </div>
                 <div class="kpi-value">{btts_label}</div>
                 <div class="kpi-sub">
@@ -990,8 +1101,7 @@ st.markdown(
             </div>
         </div>
     </div>
-    """,
-    unsafe_allow_html=True,
+    """
 )
 
 
@@ -1001,62 +1111,56 @@ st.markdown(
 hc = result["team_comparison"]["home"]
 ac = result["team_comparison"]["away"]
 
-gf_home_cls = "home-win" if hc["roll5_gf"] > ac["roll5_gf"] else ""
-gf_away_cls = "away-win" if ac["roll5_gf"] > hc["roll5_gf"] else ""
+gf_home_style = f"color:{home_color};" if hc["roll5_gf"] > ac["roll5_gf"] else ""
+gf_away_style = f"color:{away_color};" if ac["roll5_gf"] > hc["roll5_gf"] else ""
 
-ga_home_cls = "home-win" if hc["roll5_ga"] < ac["roll5_ga"] else ""
-ga_away_cls = "away-win" if ac["roll5_ga"] < hc["roll5_ga"] else ""
+ga_home_style = f"color:{home_color};" if hc["roll5_ga"] < ac["roll5_ga"] else ""
+ga_away_style = f"color:{away_color};" if ac["roll5_ga"] < hc["roll5_ga"] else ""
 
-xg_home_cls = "home-win" if lam_h > lam_a else ""
-xg_away_cls = "away-win" if lam_a > lam_h else ""
+xg_home_style = f"color:{home_color};" if lam_h > lam_a else ""
+xg_away_style = f"color:{away_color};" if lam_a > lam_h else ""
 
 str_h = min(100.0, max(0.0, float(hc["strength_score"])))
 str_a = min(100.0, max(0.0, float(ac["strength_score"])))
 
-st.markdown(
+render_html(
     f"""
     <div class="epl-card">
-        <div style="font-size:1.05rem;font-weight:800;color:#0F172A;letter-spacing:-0.015em;">
+        <div style="font-size:1.05rem;font-weight:800;color:#F8FAFC;letter-spacing:-0.015em;">
             Kenapa Hasil Prediksinya Seperti Ini?
         </div>
-        <div style="font-size:0.86rem;color:#475569;margin-top:0.35rem;line-height:1.55;">
+        <div style="font-size:0.86rem;color:#CBD5E1;margin-top:0.35rem;line-height:1.55;">
             {narrative['summary']}
         </div>
-
         <div class="reason-grid">
             <div class="reason-box">
                 <div class="reason-head">
-                    <span class="reason-icon" style="background:#ECFDF5;color:#059669;">&#8962;</span>
+                    <span class="reason-icon" style="background:rgba(16, 185, 129, 0.18);color:#34D399;">&#8962;</span>
                     <span class="reason-title">Faktor Kandang &amp; Kekuatan Tim</span>
                 </div>
                 <div class="reason-text">{narrative['card1']}</div>
             </div>
-
             <div class="reason-box">
                 <div class="reason-head">
-                    <span class="reason-icon" style="background:#FAF5FF;color:#7E22CE;">&#8599;</span>
+                    <span class="reason-icon" style="background:rgba(139, 92, 246, 0.2);color:#C4B5FD;">&#8599;</span>
                     <span class="reason-title">Tren 5 Laga Terakhir</span>
                 </div>
                 <div class="reason-text">{narrative['card2']}</div>
             </div>
-
             <div class="reason-box">
                 <div class="reason-head">
-                    <span class="reason-icon" style="background:#EFF6FF;color:#2563EB;">&#8853;</span>
+                    <span class="reason-icon" style="background:rgba(59, 130, 246, 0.18);color:#60A5FA;">&#8853;</span>
                     <span class="reason-title">Adu Serangan vs Pertahanan</span>
                 </div>
                 <div class="reason-text">{narrative['card3']}</div>
             </div>
         </div>
-
-        <hr style="margin:1.5rem 0 1rem 0;border:none;border-top:1px solid #E2E8F0;">
-
-        <!-- Header Perbandingan Kondisi Tim -->
+        <hr style="margin:1.5rem 0 1rem 0;border:none;border-top:1px solid #1E293B;">
         <div class="comp-row header-row">
             <div class="comp-left">
-                {team_badge_html(home_team, size=28)}
-                <span style="font-size:0.92rem;font-weight:800;color:#0F172A;">{home_team}</span>
-                <span style="background:#ECFDF5;color:#047857;font-size:0.7rem;font-weight:700;padding:0.18rem 0.55rem;border-radius:6px;">
+                {team_badge_html(home_team, size=34)}
+                <span style="font-size:0.95rem;font-weight:800;color:#F8FAFC;">{home_team}</span>
+                <span style="background:{home_badge_bg};color:{home_color};font-size:0.7rem;font-weight:700;padding:0.18rem 0.55rem;border-radius:6px;">
                     Tuan Rumah
                 </span>
             </div>
@@ -1066,15 +1170,13 @@ st.markdown(
                 </span>
             </div>
             <div class="comp-right">
-                <span style="background:#EFF6FF;color:#1D4ED8;font-size:0.7rem;font-weight:700;padding:0.18rem 0.55rem;border-radius:6px;">
+                <span style="background:{away_badge_bg};color:{away_color};font-size:0.7rem;font-weight:700;padding:0.18rem 0.55rem;border-radius:6px;">
                     Tim Tamu
                 </span>
-                <span style="font-size:0.92rem;font-weight:800;color:#0F172A;">{away_team}</span>
-                {team_badge_html(away_team, size=28)}
+                <span style="font-size:0.95rem;font-weight:800;color:#F8FAFC;">{away_team}</span>
+                {team_badge_html(away_team, size=34)}
             </div>
         </div>
-
-        <!-- Baris 1: Performa 5 Laga Terakhir -->
         <div class="comp-row">
             <div class="comp-left">
                 {last5_badges_html(hc['last5_results'])}
@@ -1087,55 +1189,47 @@ st.markdown(
                 {last5_badges_html(ac['last5_results'])}
             </div>
         </div>
-
-        <!-- Baris 2: Rata-rata Cetak Gol -->
         <div class="comp-row">
             <div class="comp-left">
-                <span class="comp-val {gf_home_cls}">{fmt_id(hc['roll5_gf'], 1)} gol/laga</span>
+                <span class="comp-val" style="{gf_home_style}">{fmt_id(hc['roll5_gf'], 1)} gol/laga</span>
             </div>
             <div class="comp-center">
                 <div class="comp-metric-title">Rata-rata Cetak Gol</div>
                 <div class="comp-metric-sub">Produktivitas gol dalam 5 pertandingan terakhir</div>
             </div>
             <div class="comp-right">
-                <span class="comp-val {gf_away_cls}">{fmt_id(ac['roll5_gf'], 1)} gol/laga</span>
+                <span class="comp-val" style="{gf_away_style}">{fmt_id(ac['roll5_gf'], 1)} gol/laga</span>
             </div>
         </div>
-
-        <!-- Baris 3: Rata-rata Kebobolan -->
         <div class="comp-row">
             <div class="comp-left">
-                <span class="comp-val {ga_home_cls}">{fmt_id(hc['roll5_ga'], 1)} gol/laga</span>
+                <span class="comp-val" style="{ga_home_style}">{fmt_id(hc['roll5_ga'], 1)} gol/laga</span>
             </div>
             <div class="comp-center">
                 <div class="comp-metric-title">Rata-rata Kebobolan</div>
                 <div class="comp-metric-sub">Semakin kecil angkanya, pertahanan semakin rapat</div>
             </div>
             <div class="comp-right">
-                <span class="comp-val {ga_away_cls}">{fmt_id(ac['roll5_ga'], 1)} gol/laga</span>
+                <span class="comp-val" style="{ga_away_style}">{fmt_id(ac['roll5_ga'], 1)} gol/laga</span>
             </div>
         </div>
-
-        <!-- Baris 4: Expected Goals (xG) -->
         <div class="comp-row">
             <div class="comp-left">
-                <span class="comp-val {xg_home_cls}">{fmt_id(lam_h, 2)} xG</span>
+                <span class="comp-val" style="{xg_home_style}">{fmt_id(lam_h, 2)} xG</span>
             </div>
             <div class="comp-center">
                 <div class="comp-metric-title">Expected Goals (xG) Laga Ini</div>
                 <div class="comp-metric-sub">Perkiraan rata-rata gol dari Model Dual Poisson</div>
             </div>
             <div class="comp-right">
-                <span class="comp-val {xg_away_cls}">{fmt_id(lam_a, 2)} xG</span>
+                <span class="comp-val" style="{xg_away_style}">{fmt_id(lam_a, 2)} xG</span>
             </div>
         </div>
-
-        <!-- Baris 5: Tingkat Kekuatan Tim -->
         <div class="comp-row">
             <div class="comp-left">
-                <span class="comp-val home-win">{round(str_h)} / 100</span>
+                <span class="comp-val" style="color:{home_color};">{round(str_h)} / 100</span>
                 <div class="strength-bar-wrap">
-                    <div style="width:{str_h:.1f}%;height:100%;background:#10B981;border-radius:9999px;"></div>
+                    <div style="width:{str_h:.1f}%;height:100%;background:{home_color};border-radius:9999px;"></div>
                 </div>
             </div>
             <div class="comp-center">
@@ -1144,16 +1238,14 @@ st.markdown(
             </div>
             <div class="comp-right">
                 <div class="strength-bar-wrap" style="display:flex;justify-content:flex-end;">
-                    <div style="width:{str_a:.1f}%;height:100%;background:#3B82F6;border-radius:9999px;"></div>
+                    <div style="width:{str_a:.1f}%;height:100%;background:{away_color};border-radius:9999px;"></div>
                 </div>
-                <span class="comp-val away-win">{round(str_a)} / 100</span>
+                <span class="comp-val" style="color:{away_color};">{round(str_a)} / 100</span>
             </div>
         </div>
     </div>
-
-    <div style="text-align:center;font-size:0.75rem;color:#94A3B8;margin-top:0.35rem;">
+    <div style="text-align:center;font-size:0.75rem;color:#64748B;margin-top:0.35rem;">
         Prediksi dihitung otomatis menggunakan Model Poisson berdasarkan data performa sebelum pertandingan. Sepak bola tetap memiliki faktor tak terduga di lapangan.
     </div>
-    """,
-    unsafe_allow_html=True,
+    """
 )
