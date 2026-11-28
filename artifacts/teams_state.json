@@ -1,0 +1,524 @@
+{
+  "Arsenal": {
+    "active_2425": true,
+    "elo": 1734.45,
+    "strength_score": 93.4,
+    "roll5_pts": 1.6,
+    "roll5_gf": 1.6,
+    "roll5_ga": 1.4,
+    "roll5_sot": 5.8,
+    "last5_results": [
+      "S",
+      "K",
+      "S",
+      "M",
+      "M"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 266
+  },
+  "Aston Villa": {
+    "active_2425": true,
+    "elo": 1639.42,
+    "strength_score": 83.9,
+    "roll5_pts": 1.8,
+    "roll5_gf": 1.0,
+    "roll5_ga": 0.8,
+    "roll5_sot": 3.4,
+    "last5_results": [
+      "K",
+      "M",
+      "M",
+      "M",
+      "K"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 228
+  },
+  "Bournemouth": {
+    "active_2425": true,
+    "elo": 1541.53,
+    "strength_score": 74.1,
+    "roll5_pts": 1.4,
+    "roll5_gf": 1.2,
+    "roll5_ga": 1.2,
+    "roll5_sot": 3.2,
+    "last5_results": [
+      "S",
+      "M",
+      "K",
+      "K",
+      "M"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 190
+  },
+  "Brentford": {
+    "active_2425": true,
+    "elo": 1555.56,
+    "strength_score": 75.5,
+    "roll5_pts": 2.0,
+    "roll5_gf": 2.0,
+    "roll5_ga": 1.4,
+    "roll5_sot": 5.4,
+    "last5_results": [
+      "M",
+      "M",
+      "M",
+      "K",
+      "S"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 152
+  },
+  "Brighton": {
+    "active_2425": true,
+    "elo": 1594.46,
+    "strength_score": 79.4,
+    "roll5_pts": 2.6,
+    "roll5_gf": 2.6,
+    "roll5_ga": 1.2,
+    "roll5_sot": 6.6,
+    "last5_results": [
+      "M",
+      "S",
+      "M",
+      "M",
+      "M"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 266
+  },
+  "Burnley": {
+    "active_2425": false,
+    "elo": 1386.53,
+    "strength_score": 58.6,
+    "roll5_pts": 0.8,
+    "roll5_gf": 1.6,
+    "roll5_ga": 2.0,
+    "roll5_sot": 5.4,
+    "last5_results": [
+      "M",
+      "S",
+      "K",
+      "K",
+      "K"
+    ],
+    "last_match_date": "2024-05-19",
+    "matches_played_total": 190
+  },
+  "Cardiff": {
+    "active_2425": false,
+    "elo": 1416.53,
+    "strength_score": 61.6,
+    "roll5_pts": 1.2,
+    "roll5_gf": 1.2,
+    "roll5_ga": 1.2,
+    "roll5_sot": 5.0,
+    "last5_results": [
+      "M",
+      "K",
+      "K",
+      "K",
+      "M"
+    ],
+    "last_match_date": "2019-05-12",
+    "matches_played_total": 38
+  },
+  "Chelsea": {
+    "active_2425": true,
+    "elo": 1646.18,
+    "strength_score": 84.6,
+    "roll5_pts": 2.4,
+    "roll5_gf": 1.2,
+    "roll5_ga": 0.6,
+    "roll5_sot": 4.4,
+    "last5_results": [
+      "M",
+      "M",
+      "K",
+      "M",
+      "M"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 266
+  },
+  "Crystal Palace": {
+    "active_2425": true,
+    "elo": 1578.79,
+    "strength_score": 77.9,
+    "roll5_pts": 1.8,
+    "roll5_gf": 2.0,
+    "roll5_ga": 1.2,
+    "roll5_sot": 6.4,
+    "last5_results": [
+      "S",
+      "S",
+      "M",
+      "M",
+      "S"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 266
+  },
+  "Everton": {
+    "active_2425": true,
+    "elo": 1548.97,
+    "strength_score": 74.9,
+    "roll5_pts": 2.0,
+    "roll5_gf": 1.6,
+    "roll5_ga": 0.8,
+    "roll5_sot": 4.8,
+    "last5_results": [
+      "K",
+      "S",
+      "M",
+      "M",
+      "M"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 266
+  },
+  "Fulham": {
+    "active_2425": true,
+    "elo": 1535.1,
+    "strength_score": 73.5,
+    "roll5_pts": 1.2,
+    "roll5_gf": 1.2,
+    "roll5_ga": 1.8,
+    "roll5_sot": 4.8,
+    "last5_results": [
+      "M",
+      "K",
+      "K",
+      "M",
+      "K"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 190
+  },
+  "Huddersfield": {
+    "active_2425": false,
+    "elo": 1336.0,
+    "strength_score": 53.6,
+    "roll5_pts": 0.4,
+    "roll5_gf": 0.6,
+    "roll5_ga": 2.6,
+    "roll5_sot": 2.2,
+    "last5_results": [
+      "K",
+      "K",
+      "K",
+      "S",
+      "S"
+    ],
+    "last_match_date": "2019-05-12",
+    "matches_played_total": 38
+  },
+  "Ipswich": {
+    "active_2425": true,
+    "elo": 1395.91,
+    "strength_score": 59.6,
+    "roll5_pts": 0.2,
+    "roll5_gf": 0.6,
+    "roll5_ga": 2.2,
+    "roll5_sot": 3.0,
+    "last5_results": [
+      "K",
+      "S",
+      "K",
+      "K",
+      "K"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 38
+  },
+  "Leeds": {
+    "active_2425": false,
+    "elo": 1418.96,
+    "strength_score": 61.9,
+    "roll5_pts": 0.2,
+    "roll5_gf": 1.2,
+    "roll5_ga": 3.0,
+    "roll5_sot": 3.4,
+    "last5_results": [
+      "K",
+      "K",
+      "S",
+      "K",
+      "K"
+    ],
+    "last_match_date": "2023-05-28",
+    "matches_played_total": 114
+  },
+  "Leicester": {
+    "active_2425": true,
+    "elo": 1392.26,
+    "strength_score": 59.2,
+    "roll5_pts": 1.4,
+    "roll5_gf": 1.2,
+    "roll5_ga": 1.4,
+    "roll5_sot": 3.0,
+    "last5_results": [
+      "K",
+      "M",
+      "S",
+      "M",
+      "K"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 228
+  },
+  "Liverpool": {
+    "active_2425": true,
+    "elo": 1749.96,
+    "strength_score": 95.0,
+    "roll5_pts": 1.0,
+    "roll5_gf": 2.2,
+    "roll5_ga": 2.0,
+    "roll5_sot": 4.6,
+    "last5_results": [
+      "M",
+      "K",
+      "S",
+      "K",
+      "S"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 266
+  },
+  "Luton": {
+    "active_2425": false,
+    "elo": 1406.07,
+    "strength_score": 60.6,
+    "roll5_pts": 0.2,
+    "roll5_gf": 1.2,
+    "roll5_ga": 3.0,
+    "roll5_sot": 4.2,
+    "last5_results": [
+      "K",
+      "K",
+      "S",
+      "K",
+      "K"
+    ],
+    "last_match_date": "2024-05-19",
+    "matches_played_total": 38
+  },
+  "Man City": {
+    "active_2425": true,
+    "elo": 1746.78,
+    "strength_score": 94.7,
+    "roll5_pts": 2.6,
+    "roll5_gf": 1.6,
+    "roll5_ga": 0.4,
+    "roll5_sot": 4.6,
+    "last5_results": [
+      "M",
+      "M",
+      "S",
+      "M",
+      "M"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 266
+  },
+  "Man United": {
+    "active_2425": true,
+    "elo": 1526.64,
+    "strength_score": 72.7,
+    "roll5_pts": 0.8,
+    "roll5_gf": 1.2,
+    "roll5_ga": 1.6,
+    "roll5_sot": 5.4,
+    "last5_results": [
+      "S",
+      "K",
+      "K",
+      "K",
+      "M"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 266
+  },
+  "Newcastle": {
+    "active_2425": true,
+    "elo": 1622.94,
+    "strength_score": 82.3,
+    "roll5_pts": 1.4,
+    "roll5_gf": 1.2,
+    "roll5_ga": 0.6,
+    "roll5_sot": 5.4,
+    "last5_results": [
+      "M",
+      "S",
+      "M",
+      "K",
+      "K"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 266
+  },
+  "Norwich": {
+    "active_2425": false,
+    "elo": 1324.46,
+    "strength_score": 52.4,
+    "roll5_pts": 0.2,
+    "roll5_gf": 0.2,
+    "roll5_ga": 3.0,
+    "roll5_sot": 2.4,
+    "last5_results": [
+      "K",
+      "K",
+      "K",
+      "S",
+      "K"
+    ],
+    "last_match_date": "2022-05-22",
+    "matches_played_total": 76
+  },
+  "Nott'm Forest": {
+    "active_2425": true,
+    "elo": 1557.27,
+    "strength_score": 75.7,
+    "roll5_pts": 1.0,
+    "roll5_gf": 1.0,
+    "roll5_ga": 1.4,
+    "roll5_sot": 4.0,
+    "last5_results": [
+      "K",
+      "S",
+      "S",
+      "M",
+      "K"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 114
+  },
+  "Sheffield United": {
+    "active_2425": false,
+    "elo": 1319.0,
+    "strength_score": 51.9,
+    "roll5_pts": 0.0,
+    "roll5_gf": 0.8,
+    "roll5_ga": 3.2,
+    "roll5_sot": 3.2,
+    "last5_results": [
+      "K",
+      "K",
+      "K",
+      "K",
+      "K"
+    ],
+    "last_match_date": "2024-05-19",
+    "matches_played_total": 114
+  },
+  "Southampton": {
+    "active_2425": true,
+    "elo": 1300.28,
+    "strength_score": 50.0,
+    "roll5_pts": 0.2,
+    "roll5_gf": 0.4,
+    "roll5_ga": 1.6,
+    "roll5_sot": 1.8,
+    "last5_results": [
+      "K",
+      "K",
+      "S",
+      "K",
+      "K"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 228
+  },
+  "Tottenham": {
+    "active_2425": true,
+    "elo": 1484.81,
+    "strength_score": 68.5,
+    "roll5_pts": 0.2,
+    "roll5_gf": 0.6,
+    "roll5_ga": 2.8,
+    "roll5_sot": 1.8,
+    "last5_results": [
+      "K",
+      "S",
+      "K",
+      "K",
+      "K"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 266
+  },
+  "Watford": {
+    "active_2425": false,
+    "elo": 1345.11,
+    "strength_score": 54.5,
+    "roll5_pts": 0.2,
+    "roll5_gf": 0.6,
+    "roll5_ga": 2.0,
+    "roll5_sot": 2.0,
+    "last5_results": [
+      "K",
+      "K",
+      "S",
+      "K",
+      "K"
+    ],
+    "last_match_date": "2022-05-22",
+    "matches_played_total": 114
+  },
+  "West Brom": {
+    "active_2425": false,
+    "elo": 1410.74,
+    "strength_score": 61.1,
+    "roll5_pts": 0.2,
+    "roll5_gf": 1.0,
+    "roll5_ga": 2.4,
+    "roll5_sot": 3.4,
+    "last5_results": [
+      "S",
+      "K",
+      "K",
+      "K",
+      "K"
+    ],
+    "last_match_date": "2021-05-23",
+    "matches_played_total": 38
+  },
+  "West Ham": {
+    "active_2425": true,
+    "elo": 1497.72,
+    "strength_score": 69.8,
+    "roll5_pts": 1.4,
+    "roll5_gf": 1.8,
+    "roll5_ga": 1.4,
+    "roll5_sot": 4.2,
+    "last5_results": [
+      "K",
+      "S",
+      "M",
+      "K",
+      "M"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 266
+  },
+  "Wolves": {
+    "active_2425": true,
+    "elo": 1487.54,
+    "strength_score": 68.7,
+    "roll5_pts": 0.8,
+    "roll5_gf": 1.2,
+    "roll5_ga": 1.6,
+    "roll5_sot": 3.8,
+    "last5_results": [
+      "M",
+      "K",
+      "K",
+      "K",
+      "S"
+    ],
+    "last_match_date": "2025-05-25",
+    "matches_played_total": 266
+  }
+}
