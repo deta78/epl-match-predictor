@@ -9,6 +9,7 @@ dengan output lengkap untuk kebutuhan UI web.
 from __future__ import annotations
 
 import json
+import warnings
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,12 @@ from typing import Any
 import joblib
 import numpy as np
 from scipy.stats import poisson
+
+try:
+    from sklearn.exceptions import InconsistentVersionWarning
+    warnings.filterwarnings("ignore", category=InconsistentVersionWarning)
+except ImportError:
+    pass
 
 BASE_DIR = Path(__file__).resolve().parent
 DEFAULT_ARTIFACTS_DIR = BASE_DIR / "artifacts"
