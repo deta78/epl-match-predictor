@@ -30,6 +30,8 @@ st.set_page_config(
 
 BASE_DIR = Path(__file__).resolve().parent
 TEAMS_STATE_PATH = BASE_DIR / "artifacts" / "teams_state.json"
+MATCHUP_ODDS_PATH = BASE_DIR / "artifacts" / "matchup_odds.json"
+MODEL_PARAMS_PATH = BASE_DIR / "artifacts" / "model_params.json"
 LOGOS_DIR = BASE_DIR / "assets" / "logos"
 
 TEAM_META: dict[str, tuple[str, str, str]] = {
@@ -41,10 +43,12 @@ TEAM_META: dict[str, tuple[str, str, str]] = {
     "Burnley": ("BUR", "#6C1D45", "#FFFFFF"),
     "Cardiff": ("CAR", "#0070B5", "#FFFFFF"),
     "Chelsea": ("CHE", "#034694", "#FFFFFF"),
+    "Coventry": ("COV", "#5BC2E7", "#0F172A"),
     "Crystal Palace": ("CRY", "#1B458F", "#FFFFFF"),
     "Everton": ("EVE", "#003399", "#FFFFFF"),
     "Fulham": ("FUL", "#334155", "#FFFFFF"),
     "Huddersfield": ("HUD", "#0E63AD", "#FFFFFF"),
+    "Hull": ("HUL", "#F59E0B", "#0F172A"),
     "Ipswich": ("IPS", "#0044A9", "#FFFFFF"),
     "Leeds": ("LEE", "#1D428A", "#FFFFFF"),
     "Leicester": ("LEI", "#003090", "#FFFFFF"),
@@ -57,6 +61,7 @@ TEAM_META: dict[str, tuple[str, str, str]] = {
     "Nott'm Forest": ("NFO", "#DD0000", "#FFFFFF"),
     "Sheffield United": ("SHU", "#EE2737", "#FFFFFF"),
     "Southampton": ("SOU", "#D71920", "#FFFFFF"),
+    "Sunderland": ("SUN", "#EB172B", "#FFFFFF"),
     "Tottenham": ("TOT", "#1E293B", "#FFFFFF"),
     "Watford": ("WAT", "#FBEE23", "#0F172A"),
     "West Brom": ("WBA", "#122F67", "#FFFFFF"),
@@ -77,10 +82,12 @@ TEAM_COLORS: dict[str, tuple[str, str]] = {
     "Burnley": ("#6C1D45", "#8FD3F4"),          # Clarets / Sky Blue
     "Cardiff": ("#0070B5", "#EF4444"),          # Bluebirds Blue / Welsh Dragon Red
     "Chelsea": ("#034694", "#EAB308"),          # Chelsea Royal Blue / Lion Gold
+    "Coventry": ("#5BC2E7", "#FACC15"),         # Sky Blues Sky Blue / Gold Accent
     "Crystal Palace": ("#1B458F", "#C4122E"),   # Eagles Blue / Palace Red
     "Everton": ("#003399", "#F59E0B"),          # Everton Royal Blue / Amber-Gold
     "Fulham": ("#F8FAFC", "#CC0000"),           # Cottagers Lilywhite / Fulham Red
     "Huddersfield": ("#0E63AD", "#FACC15"),     # Terriers Blue / Gold Crest
+    "Hull": ("#F59E0B", "#F8FAFC"),             # Tigers Amber-Gold / White Accent
     "Ipswich": ("#3A64A3", "#DE2C37"),          # Tractor Boys Blue / Punch Red
     "Leeds": ("#FFCD00", "#1D428A"),            # Leeds Yellow / Leeds Royal Blue
     "Leicester": ("#0053A0", "#FDBE11"),        # Foxes Blue / Foxes Gold
@@ -93,6 +100,7 @@ TEAM_COLORS: dict[str, tuple[str, str]] = {
     "Nott'm Forest": ("#DD0000", "#F8FAFC"),    # Garibaldi Red / Forest White
     "Sheffield United": ("#EE2737", "#FACC15"), # Blades Red / Crossed Swords Gold
     "Southampton": ("#D71920", "#FACC15"),      # Saints Red / Halo Gold
+    "Sunderland": ("#EB172B", "#F8FAFC"),       # Black Cats Red / Sunderland White
     "Tottenham": ("#F8FAFC", "#38BDF8"),        # Spurs Lilywhite / Navy-Blue Accent
     "Watford": ("#FBEE23", "#ED2127"),          # Hornets Yellow / Hornets Red
     "West Brom": ("#1D428A", "#E2E8F0"),        # Baggies Navy-Blue / White Stripes
@@ -162,9 +170,92 @@ def resolve_match_colors(home_team: str, away_team: str) -> tuple[str, str]:
 
 
 @st.cache_data
-def load_teams_state() -> dict[str, Any]:
-    with open(TEAMS_STATE_PATH, "r", encoding="utf-8") as f:
+def _load_json_cached(path_str: str, mtime: float) -> dict[str, Any]:
+    with open(path_str, "r", encoding="utf-8") as f:
         return json.load(f)
+
+
+def load_teams_state() -> dict[str, Any]:
+    return _load_json_cached(str(TEAMS_STATE_PATH), TEAMS_STATE_PATH.stat().st_mtime)
+
+
+def load_matchup_odds() -> dict[str, dict[str, Any]]:
+    if MATCHUP_ODDS_PATH.exists():
+        return _load_json_cached(str(MATCHUP_ODDS_PATH), MATCHUP_ODDS_PATH.stat().st_mtime)
+    return {}
+
+
+def load_model_params() -> dict[str, Any]:
+    if MODEL_PARAMS_PATH.exists():
+        return _load_json_cached(str(MODEL_PARAMS_PATH), MODEL_PARAMS_PATH.stat().st_mtime)
+    return {}
+
+
+MONTHS_ID = {
+    1: "Jan", 2: "Feb", 3: "Mar", 4: "Apr", 5: "Mei", 6: "Jun",
+    7: "Jul", 8: "Agu", 9: "Sep", 10: "Okt", 11: "Nov", 12: "Des",
+}
+
+
+def fmt_date_id(iso_date: str) -> str:
+    """Format tanggal YYYY-MM-DD menjadi '23 Nov 2026'."""
+    try:
+        y, m, d = (int(x) for x in iso_date.split("-"))
+        return f"{d:02d} {MONTHS_ID.get(m, '')} {y}"
+    except Exception:
+        return iso_date
+
+
+def get_match_odds_info(
+    home_team: str,
+    away_team: str,
+    teams_state: dict[str, Any],
+    matchup_odds: dict[str, dict[str, Any]],
+    latest_season_label: str = "2026/27",
+) -> dict[str, Any]:
+    """
+    Mengambil data odds B365 asli khusus musim terbaru (2026/27) jika kedua tim sudah bertemu.
+    Jika kedua tim belum bertemu di musim terbaru, dihitungkan estimasi pasar otomatis
+    berbasis kekuatan Elo terbaru musim ini (bukan memakai odds usang musim lalu).
+    """
+    key = f"{home_team}|{away_team}"
+    if key in matchup_odds:
+        rec = matchup_odds[key]
+        date_label = fmt_date_id(rec["date"])
+        return {
+            "H": float(rec["H"]),
+            "D": float(rec["D"]),
+            "A": float(rec["A"]),
+            "is_historical": True,
+            "source_label": f"Data asli Bet365 Musim {rec['season']} ({date_label})",
+        }
+
+    # Estimasi pasar otomatis berbasis kekuatan Elo terbaru (Musim 2026/27)
+    h_info = teams_state[home_team]
+    a_info = teams_state[away_team]
+    elo_h = float(h_info["elo"])
+    elo_a = float(a_info["elo"])
+    exp_h = 1.0 / (1.0 + 10.0 ** ((elo_a - (elo_h + 100.0)) / 400.0))
+    p_d = max(0.14, min(0.28, 0.28 * ((4.0 * exp_h * (1.0 - exp_h)) ** 0.5)))
+    p_h = (1.0 - p_d) * exp_h
+    p_a = (1.0 - p_d) * (1.0 - exp_h)
+    overround = 1.052  # margin standar pasar ~5.2%
+
+    both_active = bool(h_info.get("active_current", h_info.get("active_2425", True))) and bool(
+        a_info.get("active_current", a_info.get("active_2425", True))
+    )
+    est_label = (
+        f"Estimasi kekuatan Musim {latest_season_label} (belum bertemu musim ini)"
+        if both_active
+        else f"Estimasi kekuatan tim (tidak bertemu di Musim {latest_season_label})"
+    )
+    return {
+        "H": round(max(1.05, 1.0 / (p_h * overround)), 2),
+        "D": round(max(2.20, 1.0 / (p_d * overround)), 2),
+        "A": round(max(1.05, 1.0 / (p_a * overround)), 2),
+        "is_historical": False,
+        "source_label": est_label,
+    }
 
 
 def fmt_id(val: float, decimals: int = 1) -> str:
@@ -292,7 +383,7 @@ def build_narrative(
             f" Model memperkirakan {home} mencetak sekitar {fmt_id(lam_h, 2)} gol dan {away} sekitar {fmt_id(lam_a, 2)} gol."
         )
 
-    odds_note = " Sinyal pasar dari Odds B365 juga ikut diperhitungkan dalam probabilitas akhir." if odds_used else ""
+    odds_note = " Penilaian peluang dari pasar (odds) juga ikut diperhitungkan dalam hasil prediksi ini." if odds_used else ""
     summary = fav_sentence + goal_sentence + odds_note
 
     if abs(elo_diff) <= 35:
@@ -649,8 +740,33 @@ render_html(
 # Load Data Tim & State Awal
 # ---------------------------------------------------------------------------
 teams_state = load_teams_state()
-active_teams = sorted([t for t, info in teams_state.items() if info.get("active_2425")])
+matchup_odds = load_matchup_odds()
+model_params = load_model_params()
+ds_summary = model_params.get("dataset_summary", {})
+
+active_teams = sorted(
+    [t for t, info in teams_state.items() if info.get("active_current", info.get("active_2425"))]
+)
 all_teams = sorted(teams_state.keys())
+inactive_teams = sorted([t for t in all_teams if t not in active_teams])
+
+latest_season_label = ds_summary.get("latest_season") or next(
+    (info.get("active_season") for info in teams_state.values() if info.get("active_season")),
+    "2026/27",
+)
+latest_iso_date = ds_summary.get("latest_match_date") or max(
+    (info.get("last_match_date", "") for info in teams_state.values()),
+    default="2026-11-23",
+)
+latest_date_label = fmt_date_id(latest_iso_date)
+seasons_range_label = ds_summary.get("seasons_range", "2018/19-2026/27").replace("-", "–")
+trained_seasons_label = ds_summary.get("trained_seasons", "2019/20-2026/27").replace("-", "–")
+latest_season_matches = int(ds_summary.get("latest_season_matches", 380))
+snapshot_prefix = (
+    f"Musim {latest_season_label} Berjalan"
+    if latest_season_matches < 380
+    else f"Akhir Musim {latest_season_label}"
+)
 
 if "home_team" not in st.session_state:
     st.session_state.home_team = "Arsenal" if "Arsenal" in active_teams else active_teams[0]
@@ -671,21 +787,23 @@ def swap_teams() -> None:
 # Header Atas
 # ---------------------------------------------------------------------------
 render_html(
-    """
+    f"""
     <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.75rem;margin-bottom:1.15rem;">
         <div>
             <div style="font-size:1.75rem;font-weight:800;color:#F8FAFC;letter-spacing:-0.025em;line-height:1.15;">
                 Prediksi Pertandingan Liga Inggris
             </div>
             <div style="font-size:0.88rem;color:#94A3B8;margin-top:0.25rem;">
-                Cek peluang menang, perkiraan skor, dan alasannya secara cepat sebelum laga dimulai.
+                Analisis peluang menang, perkiraan skor, dan perbandingan performa berbasis data Premier League.
             </div>
         </div>
-        <div style="display:inline-flex;align-items:center;gap:0.45rem;background:rgba(139, 92, 246, 0.15);color:#DDD6FE;
-                    padding:0.42rem 0.9rem;border-radius:9999px;font-size:0.78rem;font-weight:700;
-                    border:1px solid rgba(139, 92, 246, 0.35);">
-            <span style="width:7px;height:7px;border-radius:9999px;background:#A78BFA;display:inline-block;"></span>
-            Premier League &middot; Analisis Pra-Pertandingan
+        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+            <div style="display:inline-flex;align-items:center;gap:0.45rem;background:rgba(139, 92, 246, 0.15);color:#DDD6FE;
+                        padding:0.42rem 0.9rem;border-radius:9999px;font-size:0.77rem;font-weight:700;
+                        border:1px solid rgba(139, 92, 246, 0.35);">
+                <span style="width:7px;height:7px;border-radius:9999px;background:#A78BFA;display:inline-block;"></span>
+                Snapshot Data: {snapshot_prefix} ({latest_date_label})
+            </div>
         </div>
     </div>
     """
@@ -765,149 +883,248 @@ with st.container(border=True):
     h_default = teams_state[home_team]
     a_default = teams_state[away_team]
 
+    stale_notes: list[str] = []
+    if not h_default.get("active_current", h_default.get("active_2425", True)):
+        stale_notes.append(f"<strong>{home_team}</strong> (laga terakhir di EPL: {fmt_date_id(h_default['last_match_date'])})")
+    if not a_default.get("active_current", a_default.get("active_2425", True)) and away_team != home_team:
+        stale_notes.append(f"<strong>{away_team}</strong> (laga terakhir di EPL: {fmt_date_id(a_default['last_match_date'])})")
+
+    if stale_notes:
+        joined_stale = " dan ".join(stale_notes)
+        render_html(
+            f"""
+            <div style="margin-bottom:0.65rem;padding:0.62rem 0.9rem;border-radius:10px;
+                        background:rgba(245, 158, 11, 0.10);border:1px solid rgba(245, 158, 11, 0.32);
+                        font-size:0.79rem;color:#FDE68A;line-height:1.45;">
+                <strong>Catatan Data Historis:</strong> Klub {joined_stale} tidak bermain di musim {latest_season_label}.
+                Statistik yang digunakan berasal dari musim terakhirnya di Premier League sehingga mungkin kurang mencerminkan kondisi skuad saat ini
+                (dapat disesuaikan lewat tab <em>Simulasi Kondisi Tim</em>).
+            </div>
+            """
+        )
+
     odds_input: dict[str, float] | None = None
     overrides_input: dict[str, Any] | None = None
 
     exp_col, status_col = st.columns([3.2, 1.8])
     with exp_col:
-        with st.expander("Sesuaikan Kondisi Tim / Odds (Opsional)", expanded=False):
+        with st.expander("Pengaturan Tambahan & Simulasi (Opsional)", expanded=False):
             tab_odds, tab_cond, tab_scope = st.tabs(
-                ["Odds Pasar (B365)", "Sesuaikan Kondisi Tim", "Filter Tim"]
+                ["Peluang Pasar (Odds)", "Simulasi Kondisi Tim", "Daftar Klub"]
             )
 
             with tab_odds:
+                st.caption(
+                    f"Menggabungkan data peluang pasar (bursa Bet365 fokus **Musim {latest_season_label}**) untuk mempertajam akurasi prediksi "
+                    "(**semakin kecil angkanya, semakin dijagokan hasil tersebut**)."
+                )
                 use_odds = st.toggle(
-                    "Aktifkan Mode Odds Bet365 (Model 12 Fitur)",
+                    "Sertakan data peluang pasar dalam perhitungan prediksi",
                     value=False,
-                    help="Masukkan odds desimal (> 1.00) untuk menggabungkan sinyal pasar ke dalam Model Poisson.",
+                    help=f"Mengaktifkan Model 12 Fitur menggunakan data Bet365 Musim {latest_season_label} (atau estimasi kekuatan Musim {latest_season_label} jika belum bertemu musim ini).",
                 )
                 if use_odds:
-                    oc1, oc2, oc3 = st.columns(3)
-                    with oc1:
-                        odd_h = st.number_input(
-                            f"Odds {home_team} (H)",
-                            min_value=1.01,
-                            max_value=50.0,
-                            value=2.30,
-                            step=0.05,
-                            format="%.2f",
-                        )
-                    with oc2:
-                        odd_d = st.number_input(
-                            "Odds Seri (D)",
-                            min_value=1.01,
-                            max_value=50.0,
-                            value=3.40,
-                            step=0.05,
-                            format="%.2f",
-                        )
-                    with oc3:
-                        odd_a = st.number_input(
-                            f"Odds {away_team} (A)",
-                            min_value=1.01,
-                            max_value=50.0,
-                            value=3.10,
-                            step=0.05,
-                            format="%.2f",
-                        )
-                    odds_input = {"H": odd_h, "D": odd_d, "A": odd_a}
-                    inv_sum = (1 / odd_h) + (1 / odd_d) + (1 / odd_a)
-                    st.caption(
-                        f"Implied probability pasar (overround dihapus): "
-                        f"H {(1/odd_h)/inv_sum*100:.1f}% · D {(1/odd_d)/inv_sum*100:.1f}% · A {(1/odd_a)/inv_sum*100:.1f}%"
+                    odds_info = get_match_odds_info(
+                        home_team, away_team, teams_state, matchup_odds, latest_season_label=latest_season_label
+                    )
+                    odd_h = odds_info["H"]
+                    odd_d = odds_info["D"]
+                    odd_a = odds_info["A"]
+                    source_note = odds_info["source_label"]
+                    pill_style = (
+                        "color:#DDD6FE;background:rgba(139,92,246,0.16);border:1px solid rgba(139,92,246,0.3);"
+                        if odds_info["is_historical"]
+                        else "color:#BAE6FD;background:rgba(14,165,233,0.14);border:1px solid rgba(56,189,248,0.32);"
                     )
 
+                    odds_card_slot = st.container()
+                    render_html('<div style="height:6px;"></div>')
+
+                    custom_odds = st.checkbox(
+                        "Ubah angka peluang pasar secara manual (khusus simulasi)",
+                        value=False,
+                        help="Secara bawaan angka diambil otomatis dari Musim 2026/27. Centang jika ingin menguji angka peluang pasar sendiri.",
+                    )
+
+                    if custom_odds:
+                        oc1, oc2, oc3 = st.columns(3)
+                        with oc1:
+                            odd_h = st.number_input(
+                                f"{home_team} Menang (Kandang)",
+                                min_value=1.01,
+                                max_value=50.0,
+                                value=float(odds_info["H"]),
+                                step=0.05,
+                                format="%.2f",
+                                key=f"odd_h_{home_team}_{away_team}",
+                            )
+                        with oc2:
+                            odd_d = st.number_input(
+                                "Hasil Seri",
+                                min_value=1.01,
+                                max_value=50.0,
+                                value=float(odds_info["D"]),
+                                step=0.05,
+                                format="%.2f",
+                                key=f"odd_d_{home_team}_{away_team}",
+                            )
+                        with oc3:
+                            odd_a = st.number_input(
+                                f"{away_team} Menang (Tamu)",
+                                min_value=1.01,
+                                max_value=50.0,
+                                value=float(odds_info["A"]),
+                                step=0.05,
+                                format="%.2f",
+                                key=f"odd_a_{home_team}_{away_team}",
+                            )
+                        source_note = "Mode simulasi manual aktif (angka disesuaikan pengguna)"
+                        pill_style = "color:#FDE68A;background:rgba(245,158,11,0.14);border:1px solid rgba(251,191,36,0.32);"
+
+                    odds_input = {"H": odd_h, "D": odd_d, "A": odd_a}
+                    inv_sum = (1 / odd_h) + (1 / odd_d) + (1 / odd_a)
+                    mkt_h = (1 / odd_h) / inv_sum * 100
+                    mkt_d = (1 / odd_d) / inv_sum * 100
+                    mkt_a = (1 / odd_a) / inv_sum * 100
+
+                    with odds_card_slot:
+                        render_html(
+                            f"""
+                            <div style="background:#1E293B;border:1px solid #334155;border-radius:12px;padding:0.85rem 1rem;margin-top:0.2rem;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.65rem;">
+                                    <span style="font-size:0.73rem;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:0.04em;">
+                                        Data Peluang Pasar yang Digunakan
+                                    </span>
+                                    <span style="font-size:0.73rem;{pill_style}padding:0.15rem 0.55rem;border-radius:9999px;">
+                                        {source_note}
+                                    </span>
+                                </div>
+                                <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.65rem;text-align:center;">
+                                    <div style="background:#111827;border:1px solid #1E293B;border-radius:10px;padding:0.55rem 0.5rem;">
+                                        <div style="font-size:0.75rem;color:#94A3B8;font-weight:600;">{home_team} Menang</div>
+                                        <div style="font-size:1.1rem;font-weight:800;color:{preview_h_color};margin-top:2px;">{fmt_id(odd_h, 2)}</div>
+                                        <div style="font-size:0.72rem;color:#64748B;">Peluang pasar {fmt_id(mkt_h, 1)}%</div>
+                                    </div>
+                                    <div style="background:#111827;border:1px solid #1E293B;border-radius:10px;padding:0.55rem 0.5rem;">
+                                        <div style="font-size:0.75rem;color:#94A3B8;font-weight:600;">Hasil Seri</div>
+                                        <div style="font-size:1.1rem;font-weight:800;color:#E2E8F0;margin-top:2px;">{fmt_id(odd_d, 2)}</div>
+                                        <div style="font-size:0.72rem;color:#64748B;">Peluang pasar {fmt_id(mkt_d, 1)}%</div>
+                                    </div>
+                                    <div style="background:#111827;border:1px solid #1E293B;border-radius:10px;padding:0.55rem 0.5rem;">
+                                        <div style="font-size:0.75rem;color:#94A3B8;font-weight:600;">{away_team} Menang</div>
+                                        <div style="font-size:1.1rem;font-weight:800;color:{preview_a_color};margin-top:2px;">{fmt_id(odd_a, 2)}</div>
+                                        <div style="font-size:0.72rem;color:#64748B;">Peluang pasar {fmt_id(mkt_a, 1)}%</div>
+                                    </div>
+                                </div>
+                            </div>
+                            """
+                        )
+
             with tab_cond:
+                st.caption(
+                    "Coba skenario **\"Bagaimana Jika\"** — misalnya saat pemain inti cedera, ketajaman lini depan meningkat, "
+                    "atau ingin menguji perubahan performa 5 laga terakhir."
+                )
                 use_override = st.toggle(
-                    "Ubah statistik performa 5 laga & Elo secara manual",
+                    "Ubah statistik performa kedua tim secara manual",
                     value=False,
-                    help="Berguna untuk simulasi skenario (mis. pemain kunci cedera atau tren performa berubah).",
+                    help="Geser angka di bawah untuk melihat bagaimana perubahan performa memengaruhi hasil prediksi.",
                 )
                 if use_override:
                     col_oh, col_oa = st.columns(2)
                     with col_oh:
                         st.markdown(f"**{home_team} (Tuan Rumah)**")
                         h_elo = st.slider(
-                            "Elo Rating (Home)",
+                            "Rating Kekuatan Tim / Elo (Kandang)",
                             1250.0,
                             1900.0,
                             float(h_default["elo"]),
                             step=5.0,
+                            help="Ukuran kekuatan klub secara keseluruhan (rata-rata liga sekitar 1500). Semakin tinggi berarti tim semakin kuat.",
                             key=f"elo_h_{home_team}",
                         )
                         h_pts = st.slider(
-                            "Rata-rata Poin 5 Laga (Home)",
+                            "Rata-rata Poin 5 Laga (Kandang)",
                             0.0,
                             3.0,
                             float(h_default["roll5_pts"]),
                             step=0.2,
+                            help="0,0 = selalu kalah, 3,0 = selalu menang dalam 5 pertandingan terakhir.",
                             key=f"pts_h_{home_team}",
                         )
                         h_gf = st.slider(
-                            "Rata-rata Cetak Gol (Home)",
+                            "Rata-rata Cetak Gol / Laga (Kandang)",
                             0.0,
                             4.5,
                             float(h_default["roll5_gf"]),
                             step=0.2,
+                            help="Rata-rata gol yang berhasil dicetak per pertandingan dalam 5 laga terakhir.",
                             key=f"gf_h_{home_team}",
                         )
                         h_ga = st.slider(
-                            "Rata-rata Kebobolan (Home)",
+                            "Rata-rata Kebobolan / Laga (Kandang)",
                             0.0,
                             4.5,
                             float(h_default["roll5_ga"]),
                             step=0.2,
+                            help="Rata-rata kemasukan gol per laga. Semakin kecil angkanya, pertahanan semakin rapat.",
                             key=f"ga_h_{home_team}",
                         )
                         h_sot = st.slider(
-                            "Shots on Target / Laga (Home)",
+                            "Tembakan Tepat Sasaran / Laga (Kandang)",
                             0.0,
                             12.0,
                             float(h_default["roll5_sot"]),
                             step=0.2,
+                            help="Rata-rata tendangan yang mengarah tepat ke gawang lawan (Shots on Target) per laga.",
                             key=f"sot_h_{home_team}",
                         )
 
                     with col_oa:
                         st.markdown(f"**{away_team} (Tim Tamu)**")
                         a_elo = st.slider(
-                            "Elo Rating (Away)",
+                            "Rating Kekuatan Tim / Elo (Tamu)",
                             1250.0,
                             1900.0,
                             float(a_default["elo"]),
                             step=5.0,
+                            help="Ukuran kekuatan klub secara keseluruhan (rata-rata liga sekitar 1500). Semakin tinggi berarti tim semakin kuat.",
                             key=f"elo_a_{away_team}",
                         )
                         a_pts = st.slider(
-                            "Rata-rata Poin 5 Laga (Away)",
+                            "Rata-rata Poin 5 Laga (Tamu)",
                             0.0,
                             3.0,
                             float(a_default["roll5_pts"]),
                             step=0.2,
+                            help="0,0 = selalu kalah, 3,0 = selalu menang dalam 5 pertandingan terakhir.",
                             key=f"pts_a_{away_team}",
                         )
                         a_gf = st.slider(
-                            "Rata-rata Cetak Gol (Away)",
+                            "Rata-rata Cetak Gol / Laga (Tamu)",
                             0.0,
                             4.5,
                             float(a_default["roll5_gf"]),
                             step=0.2,
+                            help="Rata-rata gol yang berhasil dicetak per pertandingan dalam 5 laga terakhir.",
                             key=f"gf_a_{away_team}",
                         )
                         a_ga = st.slider(
-                            "Rata-rata Kebobolan (Away)",
+                            "Rata-rata Kebobolan / Laga (Tamu)",
                             0.0,
                             4.5,
                             float(a_default["roll5_ga"]),
                             step=0.2,
+                            help="Rata-rata kemasukan gol per laga. Semakin kecil angkanya, pertahanan semakin rapat.",
                             key=f"ga_a_{away_team}",
                         )
                         a_sot = st.slider(
-                            "Shots on Target / Laga (Away)",
+                            "Tembakan Tepat Sasaran / Laga (Tamu)",
                             0.0,
                             12.0,
                             float(a_default["roll5_sot"]),
                             step=0.2,
+                            help="Rata-rata tendangan yang mengarah tepat ke gawang lawan (Shots on Target) per laga.",
                             key=f"sot_a_{away_team}",
                         )
 
@@ -940,19 +1157,28 @@ with st.container(border=True):
                     }
 
             with tab_scope:
+                st.caption(
+                    f"Secara bawaan hanya menampilkan **{len(active_teams)} klub aktif musim {latest_season_label}** "
+                    f"agar prediksi tetap relevan dengan musim terbaru dataset. "
+                    f"Jika dicentang, {len(inactive_teams)} klub dari musim sebelumnya akan memakai statistik dari laga terakhir mereka di EPL."
+                )
                 st.checkbox(
-                    "Tampilkan juga 9 tim historis/degradasi (total 29 tim)",
+                    f"Tampilkan juga {len(inactive_teams)} klub musim sebelumnya / degradasi (total {len(all_teams)} klub)",
                     key="include_historical",
-                    help="Secara default hanya menampilkan 20 tim aktif EPL musim 2024/25.",
+                    help="Menambahkan " + ", ".join(inactive_teams) + ".",
                 )
 
     with status_col:
         status_parts = []
         if odds_input is not None:
-            status_parts.append("Mode Odds B365 (12 fitur)")
+            status_parts.append("Peluang pasar aktif")
         if overrides_input is not None:
-            status_parts.append("Kondisi tim disesuaikan")
-        status_label = " · ".join(status_parts) if status_parts else "Menggunakan data performa otomatis terbaru"
+            status_parts.append("Simulasi kondisi tim aktif")
+        status_label = (
+            " · ".join(status_parts)
+            if status_parts
+            else f"Basis data: {snapshot_prefix} ({latest_date_label})"
+        )
         render_html(
             f'<div style="text-align:right;font-size:0.78rem;color:#64748B;padding-top:0.35rem;">{status_label}</div>'
         )
@@ -1018,7 +1244,7 @@ s2 = f"{top_scores[2]['home_goals']} - {top_scores[2]['away_goals']}"
 
 mode_pill = (
     '<span style="display:inline-flex;align-items:center;padding:0.18rem 0.6rem;border-radius:9999px;'
-    'background:rgba(139, 92, 246, 0.18);color:#DDD6FE;font-size:0.72rem;font-weight:700;">Mode 12 Fitur &middot; Odds B365</span>'
+    'background:rgba(139, 92, 246, 0.18);color:#DDD6FE;font-size:0.72rem;font-weight:700;">+ Data Peluang Pasar</span>'
     if result["mode"] == "with_odds"
     else ""
 )
@@ -1234,7 +1460,7 @@ render_html(
             </div>
             <div class="comp-center">
                 <div class="comp-metric-title">Tingkat Kekuatan Tim</div>
-                <div class="comp-metric-sub">Skor kekuatan keseluruhan saat ini (skala 100)</div>
+                <div class="comp-metric-sub">Skor kekuatan dari data terakhir klub di EPL (skala 100)</div>
             </div>
             <div class="comp-right">
                 <div class="strength-bar-wrap" style="display:flex;justify-content:flex-end;">
@@ -1245,7 +1471,7 @@ render_html(
         </div>
     </div>
     <div style="text-align:center;font-size:0.75rem;color:#64748B;margin-top:0.35rem;">
-        Prediksi dihitung otomatis menggunakan Model Poisson berdasarkan data performa sebelum pertandingan. Sepak bola tetap memiliki faktor tak terduga di lapangan.
+        Prediksi dihitung menggunakan Model Dual Poisson (data latih {trained_seasons_label}, snapshot performa terakhir per {latest_date_label}). Sepak bola tetap memiliki faktor tak terduga di lapangan.
     </div>
     """
 )

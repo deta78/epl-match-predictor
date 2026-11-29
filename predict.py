@@ -30,7 +30,7 @@ CLASSES = ["H", "D", "A"]
 
 
 @lru_cache(maxsize=4)
-def _load_artifacts(artifacts_dir: str) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+def _load_artifacts(artifacts_dir: str, mtime_key: float = 0.0) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     """Memuat model .joblib dan snapshot tim dengan caching di memori."""
     art_path = Path(artifacts_dir)
     bundle_no_odds = joblib.load(art_path / "poisson_no_odds.joblib")
@@ -124,7 +124,9 @@ def predict_match(
     if home_team == away_team:
         raise ValueError("Tim tuan rumah dan tim tamu tidak boleh sama.")
 
-    bundle_no_odds, bundle_with_odds, teams_state = _load_artifacts(str(Path(artifacts_dir).resolve()))
+    art_resolved = Path(artifacts_dir).resolve()
+    mtime_key = (art_resolved / "teams_state.json").stat().st_mtime
+    bundle_no_odds, bundle_with_odds, teams_state = _load_artifacts(str(art_resolved), mtime_key)
 
     if home_team not in teams_state:
         raise KeyError(f"Tim tuan rumah '{home_team}' tidak ditemukan di teams_state.json.")
@@ -224,7 +226,8 @@ def predict_match(
         "team_comparison": {
             "home": {
                 "team": home_team,
-                "active_2425": bool(h_state["active_2425"]),
+                "active_current": bool(h_state.get("active_current", h_state.get("active_2425", True))),
+                "active_2425": bool(h_state.get("active_current", h_state.get("active_2425", True))),
                 "elo": round(float(h_state["elo"]), 2),
                 "strength_score": float(h_state["strength_score"]),
                 "roll5_pts": round(float(h_state["roll5_pts"]), 4),
@@ -235,7 +238,8 @@ def predict_match(
             },
             "away": {
                 "team": away_team,
-                "active_2425": bool(a_state["active_2425"]),
+                "active_current": bool(a_state.get("active_current", a_state.get("active_2425", True))),
+                "active_2425": bool(a_state.get("active_current", a_state.get("active_2425", True))),
                 "elo": round(float(a_state["elo"]), 2),
                 "strength_score": float(a_state["strength_score"]),
                 "roll5_pts": round(float(a_state["roll5_pts"]), 4),

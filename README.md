@@ -9,29 +9,31 @@ Aplikasi web interaktif berbasis **Streamlit** untuk memprediksi hasil pertandin
 ```text
 Web_App/
 ├── .streamlit/
-│   └── config.toml                # Konfigurasi tema gelap (Dark Mode) Streamlit
+│   └── config.toml                   # Konfigurasi tema gelap (Dark Mode) Streamlit
 ├── artifacts/
-│   ├── poisson_no_odds.joblib     # Model Default (9 fitur — Tanpa Odds)
-│   ├── poisson_with_odds.joblib   # Model Opsional (12 fitur — Dengan Odds B365)
-│   ├── model_params.json          # Parameter koefisien, scaler, & hasil evaluasi model
-│   └── teams_state.json           # Snapshot kondisi akhir 29 tim (20 tim aktif 2024/25)
+│   ├── poisson_no_odds.joblib        # Model Default (9 fitur — Tanpa Odds)
+│   ├── poisson_with_odds.joblib      # Model Opsional (12 fitur — Dengan Odds B365)
+│   ├── model_params.json             # Parameter koefisien, scaler, & ringkasan evaluasi model
+│   ├── teams_state.json              # Snapshot kondisi akhir 32 tim (20 tim aktif 2026/27)
+│   └── matchup_odds.json             # Data odds B365 khusus musim 2026/27 (110 laga berjalan)
 ├── assets/
-│   └── logos/                     # 29 logo resmi tim Premier League (.png)
-├── app.py                         # Aplikasi utama Streamlit (UI & visualisasi prediksi)
-├── predict.py                     # Modul inferensi Dual Poisson
-├── train_and_export.py            # Pipeline feature engineering, training, evaluasi, & ekspor model
-└── requirements.txt               # Daftar dependency Python
+│   └── logos/                        # 32 logo tim Premier League (.png)
+├── EPL_2018_2027_under_1mb.csv       # Dataset EPL 2018/19 s/d pekan ke-11 musim 2026/27 (3.150 laga)
+├── app.py                            # Aplikasi utama Streamlit (UI & visualisasi prediksi)
+├── predict.py                        # Modul inferensi Dual Poisson
+├── train_and_export.py               # Pipeline feature engineering, training, evaluasi, & ekspor model
+└── requirements.txt                  # Daftar dependency Python
 ```
 
 ---
 
 ## Fitur Utama Aplikasi Web
 
-- **Pemilihan Pertandingan (20 Tim Aktif 2024/25):** Pilih tim tuan rumah & tamu lengkap dengan logo resmi klub, warna ciri khas klub otomatis (dengan deteksi anti-bentrok warna), tombol tukar cepat (`⇄`), serta opsi menampilkan 9 tim historis/degradasi.
+- **Pemilihan Pertandingan (20 Klub Aktif Musim 2026/27):** Pilih tim tuan rumah & tamu lengkap dengan logo klub, warna ciri khas klub otomatis (dengan deteksi anti-bentrok warna), tombol tukar cepat (`⇄`), serta opsi menampilkan 12 klub historis/degradasi disertai penanda tanggal data terakhirnya.
 - **Mode Dual Model:**
-  - **Default (9 Fitur — Tanpa Odds):** Otomatis menggunakan data performa 5 laga terakhir & Elo terbaru dari `artifacts/teams_state.json`.
-  - **Opsional (12 Fitur — Dengan Odds B365):** Aktifkan di panel *Sesuaikan Kondisi Tim / Odds (Opsional)* untuk menggabungkan sinyal pasar (dengan *overround removal*).
-- **Simulasi Kondisi Tim:** Sesuaikan manual Elo rating, poin 5 laga, rata-rata cetak gol, kebobolan, dan *shots on target*.
+  - **Default (9 Fitur — Statistik Murni):** Otomatis menggunakan *snapshot* performa 5 laga terakhir & Elo terbaru musim 2026/27 berjalan (`23 Nov 2026`) dari `artifacts/teams_state.json`.
+  - **Opsional (12 Fitur — + Peluang Pasar Bet365):** Aktifkan di panel *Pengaturan Tambahan & Simulasi (Opsional)* untuk menggunakan data peluang pasar Bet365 khusus musim `2026/27` dari `artifacts/matchup_odds.json` (otomatis memakai estimasi berbasis kekuatan Elo terbaru `2026/27` apabila kedua tim belum bertemu musim ini, serta tetap menyediakan opsi simulasi manual).
+- **Simulasi Kondisi Tim (*What-If Analysis*):** Sesuaikan manual rating kekuatan Elo, poin 5 laga, rata-rata cetak gol, kebobolan, dan tembakan tepat sasaran.
 - **Hasil Prediksi Lengkap:**
   - Probabilitas 1X2 (`H / D / A`) dalam *stacked progress bar* sesuai warna ciri khas masing-masing tim
   - Perkiraan Skor Paling Mungkin (Top 3 skor dari matriks probabilitas Poisson)
@@ -43,7 +45,8 @@ Web_App/
 ## Ringkasan Teknis & Evaluasi Model
 
 - **Algoritma:** Dual `PoissonRegressor` (`poisson_h` untuk ekspektasi gol tuan rumah $\lambda_H$, `poisson_a` untuk ekspektasi gol tamu $\lambda_A$) + `StandardScaler`.
-- **Data Latih Produksi:** 2.235 pertandingan EPL (musim 2019/20–2024/25; musim 2018/19 digunakan sebagai *warm-up* Elo Rating & *rolling* 5 laga).
+- **Dataset Sumber:** `EPL_2018_2027_under_1mb.csv` — **3.150 pertandingan** (musim 2018/19 s/d pekan ke-11 musim 2026/27, `10 Agu 2018 – 23 Nov 2026`).
+- **Data Latih Produksi:** **2.711 pertandingan** bersih (musim 2019/20–2026/27; musim 2018/19 digunakan sebagai *warm-up* Elo Rating & *rolling* 5 laga).
 - **Konfigurasi Elo Rating:** `Init = 1500.0`, `Home Advantage = +100.0`, `K-Factor = 20.0`.
 - **Urutan Kelas Konsisten:** `["H", "D", "A"]` (*Home Win*, *Draw*, *Away Win*).
 
@@ -57,13 +60,13 @@ Web_App/
 2. **Model Opsional — 12 Fitur (`with_odds`):**
    - 9 fitur di atas + `Prob_Odds_H`, `Prob_Odds_D`, `Prob_Odds_A` (*implied probability* dari odds desimal Bet365 dengan *overround removal*).
 
-### Hasil Evaluasi pada Musim Uji 2024/25 (375 Pertandingan)
+### Hasil Evaluasi pada Data Uji Musim 2025/26–2026/27 (476 Pertandingan)
 
 | Model | Prediksi Benar | Accuracy (%) | Log-Loss | Brier Score | Macro F1 |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Poisson Default (9 Fitur — Tanpa Odds, `alpha=0.1`)** | 201 / 375 | 53.60% | 0.9844 | 0.5885 | 0.4019 |
-| **Poisson Opsional (12 Fitur — Dengan Odds, `alpha=0.1`)** | 207 / 375 | 55.20% | 0.9715 | 0.5790 | 0.4140 |
-| **Baseline Implied Odds Bet365** | 203 / 375 | 54.13% | 0.9711 | 0.5787 | 0.4050 |
+| **Poisson Opsional (12 Fitur — Dengan Odds, `alpha=0.1`)** | 227 / 476 | 47.69% | 1.0145 | 0.6083 | 0.3584 |
+| **Baseline Implied Odds Bet365** | 234 / 476 | 49.16% | 1.0156 | 0.6093 | 0.3676 |
+| **Poisson Default (9 Fitur — Tanpa Odds, `alpha=0.1`)** | 233 / 476 | 48.95% | 1.0231 | 0.6145 | 0.3706 |
 
 ---
 
@@ -106,8 +109,30 @@ res_custom = predict_match(
 
 ### Melatih Ulang Model (`train_and_export.py`)
 
-Artefak di dalam `artifacts/` sudah siap pakai sehingga tidak perlu dilatih ulang untuk menjalankan web. Jika ingin menjalankan ulang pipeline training dari dataset Excel (`epl_2018_2025_tampilan_rapi.xlsx`):
+Artefak di dalam `artifacts/` sudah siap pakai sehingga tidak perlu dilatih ulang untuk menjalankan web. Jika ingin memperbarui dataset CSV (`EPL_2018_2027_under_1mb.csv`) dan mengekspor ulang seluruh artefak:
 
 ```bash
 python train_and_export.py
 ```
+
+---
+
+## Keterbatasan Sistem & Pengembangan Selanjutnya
+
+Sebagai bagian dari transparansi evaluasi model Data Science, aplikasi ini memiliki beberapa batasan yang perlu diperhatikan:
+
+1. **Cakupan Data Statis (*Snapshot* Musim 2026/27 per 23 Nov 2026):**
+   - Statistik performa tim di `artifacts/teams_state.json` merupakan *snapshot* hingga pekan ke-11 musim 2026/27 (**23 Nov 2026**), dan belum terhubung ke pembaruan otomatis (*live API*) secara *real-time*.
+   - Untuk 12 klub historis/degradasi (seperti *Burnley*, *West Ham*, *Wolves*, *Leicester*, *Southampton*, hingga *Cardiff*), statistik bawaannya berasal dari pertandingan terakhir klub tersebut di Premier League. Aplikasi secara otomatis menampilkan catatan peringatan ketika pengguna memilih klub historis, dan menyediakan fitur **Simulasi Kondisi Tim** untuk menyesuaikan statistik secara manual.
+   - Pembaruan ke pekan atau musim berikutnya dapat dilakukan tanpa mengubah kode web: cukup memperbarui dataset pertandingan dan menjalankan ulang `python train_and_export.py`.
+
+2. **Karakteristik Prediksi Hasil Seri (`F1_D = 0.0` pada Keputusan *Argmax*):**
+   - Pengambilan keputusan kelas tunggal berbasis probabilitas tertinggi ($\arg\max(P_H, P_D, P_A)$) menghasilkan nilai `F1_D = 0.0` — fenomena yang juga terjadi pada *Baseline Implied Odds Bet365*.
+   - Secara matematis, pada distribusi Poisson independen, probabilitas seri umumnya berada di rentang `20%–28%` sehingga jarang menjadi nilai tertinggi dibanding peluang menang salah satu tim. Meski demikian, besaran peluang seri tetap terkalibrasi secara proporsional sebagaimana tercermin dari nilai *Log-Loss* (`1.0145`) dan *Brier Score* (`0.6083`).
+
+3. **Faktor Kontekstual Non-Statistik:**
+   - Model 9 fitur murni mengandalkan tren performa historis dan Elo Rating, sehingga belum menangkap faktor mendadak menjelang laga seperti cedera pemain kunci, akumulasi kartu, pergantian pelatih, atau rotasi jadwal kompetisi Eropa (sebagian informasi ini baru tercermin ketika mode **Peluang Pasar / 12 Fitur** diaktifkan).
+
+4. **Rencana Pengembangan ke Depan:**
+   - Integrasi pipeline *data ingestion* otomatis (misalnya menarik CSV musim terbaru dari *football-data.co.uk* atau API jadwal pertandingan) agar `teams_state.json` dan `matchup_odds.json` terperbarui setiap pekan.
+   - Eksplorasi model **Dixon-Coles** (koreksi korelasi skor rendah `0-0` dan `1-1`) serta *probability threshold tuning* untuk meningkatkan sensitivitas klasifikasi hasil Seri (`D`).

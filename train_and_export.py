@@ -37,6 +37,9 @@ from sklearn.preprocessing import StandardScaler
 # =============================================================================
 BASE_DIR = Path(__file__).resolve().parent
 DATA_CANDIDATES = [
+    BASE_DIR / "EPL_2018_2027_under_1mb.csv",
+    BASE_DIR.parent / "EPL_2018_2027_under_1mb.csv",
+    BASE_DIR.parent / "Eksperimen" / "EPL_2018_2027_under_1mb.csv",
     BASE_DIR / "epl_2018_2025_tampilan_rapi.xlsx",
     BASE_DIR.parent / "epl_2018_2025_tampilan_rapi.xlsx",
     BASE_DIR.parent / "Eksperimen" / "epl_2018_2025_tampilan_rapi.xlsx",
@@ -155,6 +158,32 @@ def load_excel_safe(path: Path, sheet_index: int = 0) -> pd.DataFrame:
         return pd.DataFrame(records, columns=header)
 
 
+def load_dataset(path: Path) -> pd.DataFrame:
+    """Membaca dataset pertandingan dari file .csv atau .xlsx."""
+    if not path.exists():
+        raise FileNotFoundError(f"Dataset tidak ditemukan di: {path}")
+    if path.suffix.lower() == ".csv":
+        return pd.read_csv(path, low_memory=False)
+    return load_excel_safe(path)
+
+
+def _parse_season_code(val: Any) -> int:
+    """Konversi format musim ('2026/2027', '26/27', atau 2627) menjadi kode integer 4 digit (2627)."""
+    s = str(val).strip()
+    if "/" in s or "-" in s:
+        parts = re.split(r"[/-]", s)
+        if len(parts) >= 2:
+            y1 = int(parts[0].strip()) % 100
+            y2 = int(parts[1].strip()) % 100
+            return y1 * 100 + y2
+    return int(float(s))
+
+
+def season_code_to_str(code: int) -> str:
+    """Format kode musim integer (mis. 2627) menjadi string '2026/27'."""
+    return f"20{code // 100:02d}/{code % 100:02d}"
+
+
 # =============================================================================
 # 2. DATA PREPARATION & FEATURE ENGINEERING
 # =============================================================================
@@ -164,18 +193,26 @@ def prepare_dataset(df_raw: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, d
     dan probabilitas implied odds B365 (overround removal).
 
     Returns:
-        df_full    : Seluruh 2.660 laga dengan fitur (termasuk awal musim)
-        df_model   : Data bersih tanpa NaN rolling 5 laga
-        elo_dict   : State Elo akhir semua tim sampai akhir musim 2024/25
+        df_full    : Seluruh laga valid dengan fitur (termasuk awal musim)
+        df_model   : Data bersih tanpa NaN rolling 5 laga & odds
+        elo_dict   : State Elo akhir semua tim sampai pertandingan terakhir dataset
         team_logs  : Log pertandingan per tim terurut kronologis
     """
-    df = df_raw[CORE_COLS].drop_duplicates(subset=["Date", "HomeTeam", "AwayTeam"]).copy()
+    df_in = df_raw.copy()
+    if "Musim" not in df_in.columns and "Season" in df_in.columns:
+        df_in["Musim"] = df_in["Season"].map(_parse_season_code)
+    else:
+        df_in["Musim"] = df_in["Musim"].map(_parse_season_code)
+
+    df = df_in[CORE_COLS].dropna(subset=["Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "FTR"]).copy()
+    df = df.drop_duplicates(subset=["Date", "HomeTeam", "AwayTeam"]).copy()
 
     # Konversi tipe numerik dengan aman
     num_cols = ["Musim", "FTHG", "FTAG", "HTHG", "HTAG", "HS", "AS", "HST", "AST", "B365H", "B365D", "B365A"]
     for col in num_cols:
         df[col] = pd.to_numeric(df[col], errors="coerce")
 
+    df = df.dropna(subset=["Musim", "FTHG", "FTAG", "HS", "AS", "HST", "AST"]).copy()
     df["Musim"] = df["Musim"].astype(int)
     df["HomeTeam"] = df["HomeTeam"].astype(str).str.strip()
     df["AwayTeam"] = df["AwayTeam"].astype(str).str.strip()
@@ -266,7 +303,9 @@ def prepare_dataset(df_raw: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, d
         how="left",
     ).drop(columns=["MatchIdx", "Team"])
 
-    df_model = df.dropna(subset=["Home_Roll5_Pts", "Away_Roll5_Pts"]).reset_index(drop=True)
+    df_model = df.dropna(
+        subset=["Home_Roll5_Pts", "Away_Roll5_Pts", "Prob_Odds_H", "Prob_Odds_D", "Prob_Odds_A"]
+    ).reset_index(drop=True)
     return df, df_model, elo_dict, team_logs
 
 
@@ -389,7 +428,7 @@ def evaluate_predictions(name: str, y_true: pd.Series, probs: np.ndarray) -> dic
 
 
 # =============================================================================
-# 4. SNAPSHOT KONDISI TIM TERBARU (SAMPAI AKHIR MUSIM 2024/25)
+# 4. SNAPSHOT KONDISI TIM TERBARU (SAMPAI PERTANDINGAN TERAKHIR DATASET)
 # =============================================================================
 def build_teams_state(
     df_full: pd.DataFrame,
@@ -398,10 +437,12 @@ def build_teams_state(
 ) -> dict[str, dict[str, Any]]:
     """
     Menghitung snapshot kondisi terakhir setiap tim sampai pertandingan
-    terakhir musim 2024/25 (termasuk strength_score skala ~50–95).
+    terakhir di dataset (termasuk strength_score skala ~50–95).
     """
-    active_teams_2425 = set(df_full.loc[df_full["Musim"] == 2425, "HomeTeam"].unique()) | set(
-        df_full.loc[df_full["Musim"] == 2425, "AwayTeam"].unique()
+    latest_season = int(df_full["Musim"].max())
+    latest_season_str = season_code_to_str(latest_season)
+    active_teams_latest = set(df_full.loc[df_full["Musim"] == latest_season, "HomeTeam"].unique()) | set(
+        df_full.loc[df_full["Musim"] == latest_season, "AwayTeam"].unique()
     )
 
     all_elos = list(elo_dict.values())
@@ -416,9 +457,12 @@ def build_teams_state(
         elo_val = float(elo_dict[team])
         # Normalisasi proporsional Elo ke rentang 50.0 - 95.0 (dalam skala 0-100)
         strength_score = round(50.0 + ((elo_val - min_elo) / elo_span) * 45.0, 1)
+        is_active = team in active_teams_latest
 
         teams_state[team] = {
-            "active_2425": team in active_teams_2425,
+            "active_current": is_active,
+            "active_season": latest_season_str,
+            "active_2425": is_active,
             "elo": round(elo_val, 2),
             "strength_score": float(strength_score),
             "roll5_pts": round(float(last5["Pts"].mean()), 4),
@@ -431,6 +475,34 @@ def build_teams_state(
         }
 
     return teams_state
+
+
+def build_matchup_odds(df_full: pd.DataFrame) -> dict[str, dict[str, Any]]:
+    """
+    Mengekstrak odds Bet365 (B365H, B365D, B365A) khusus dari musim terbaru
+    di dataset agar fokus peluang pasar tidak tercampur odds musim lama.
+    """
+    latest_season = int(df_full["Musim"].max())
+    df_valid = (
+        df_full[df_full["Musim"] == latest_season]
+        .dropna(subset=["B365H", "B365D", "B365A"])
+        .sort_values("Date_dt")
+    )
+    latest = df_valid.groupby(["HomeTeam", "AwayTeam"], as_index=False).last()
+
+    matchup_odds: dict[str, dict[str, Any]] = {}
+    for _, row in latest.iterrows():
+        m_int = int(row["Musim"])
+        season_str = f"20{m_int // 100:02d}/{m_int % 100:02d}"
+        key = f"{row['HomeTeam']}|{row['AwayTeam']}"
+        matchup_odds[key] = {
+            "H": round(float(row["B365H"]), 2),
+            "D": round(float(row["B365D"]), 2),
+            "A": round(float(row["B365A"]), 2),
+            "date": row["Date_dt"].strftime("%Y-%m-%d"),
+            "season": season_str,
+        }
+    return dict(sorted(matchup_odds.items()))
 
 
 # =============================================================================
@@ -478,21 +550,51 @@ def main() -> None:
     print("=" * 72)
     print("EPL DUAL-MODE POISSON — TRAINING, EVALUASI & EKSPOR PRODUKSI")
     print("=" * 72)
+    print(f"Sumber dataset          : {DATA_PATH}")
 
     # 1. Load & Prepare Data
-    df_raw = load_excel_safe(DATA_PATH)
+    df_raw = load_dataset(DATA_PATH)
     df_full, df_model, elo_dict, team_logs = prepare_dataset(df_raw)
 
-    eval_train_df = df_model[(df_model["Musim"] >= 1920) & (df_model["Musim"] <= 2324)].reset_index(drop=True)
-    eval_test_df = df_model[df_model["Musim"] == 2425].reset_index(drop=True)
-    prod_train_df = df_model[(df_model["Musim"] >= 1920) & (df_model["Musim"] <= 2425)].reset_index(drop=True)
+    all_seasons = sorted(int(s) for s in df_full["Musim"].unique())
+    warmup_season = all_seasons[0]
+    model_seasons = [s for s in all_seasons if s > warmup_season]
+    first_train_season = model_seasons[0]
+    latest_season = model_seasons[-1]
+    latest_season_raw_count = int((df_full["Musim"] == latest_season).sum())
 
-    print(f"Total laga mentah       : {len(df_full)}")
+    # Jika musim terakhir masih berjalan (<300 laga), gabungkan musim penuh sebelumnya + musim berjalan sebagai data uji
+    if latest_season_raw_count < 300 and len(model_seasons) >= 3:
+        eval_test_start = model_seasons[-2]
+    else:
+        eval_test_start = latest_season
+    eval_train_end = max(s for s in model_seasons if s < eval_test_start)
+
+    eval_train_df = df_model[
+        (df_model["Musim"] >= first_train_season) & (df_model["Musim"] <= eval_train_end)
+    ].reset_index(drop=True)
+    eval_test_df = df_model[df_model["Musim"] >= eval_test_start].reset_index(drop=True)
+    prod_train_df = df_model[
+        (df_model["Musim"] >= first_train_season) & (df_model["Musim"] <= latest_season)
+    ].reset_index(drop=True)
+
+    warmup_label = season_code_to_str(warmup_season)
+    eval_train_label = f"{season_code_to_str(first_train_season)}-{season_code_to_str(eval_train_end)}"
+    eval_test_label = (
+        season_code_to_str(latest_season)
+        if eval_test_start == latest_season
+        else f"{season_code_to_str(eval_test_start)}-{season_code_to_str(latest_season)}"
+    )
+    prod_train_label = f"{season_code_to_str(first_train_season)}-{season_code_to_str(latest_season)}"
+    seasons_range_label = f"{season_code_to_str(warmup_season)}-{season_code_to_str(latest_season)}"
+    latest_date_str = df_full["Date_dt"].max().strftime("%Y-%m-%d")
+
+    print(f"Total laga mentah       : {len(df_full)} ({seasons_range_label}, s/d {latest_date_str})")
     print(f"Dataset bersih (roll 5) : {len(df_model)}")
-    print(f"Warm-up (18/19)         : {(df_model['Musim'] == 1819).sum()} laga")
-    print(f"Eval Train (19/20-23/24): {len(eval_train_df)} laga")
-    print(f"Eval Test  (24/25)      : {len(eval_test_df)} laga")
-    print(f"Prod Train (19/20-24/25): {len(prod_train_df)} laga")
+    print(f"Warm-up ({warmup_label})       : {(df_model['Musim'] == warmup_season).sum()} laga")
+    print(f"Eval Train ({eval_train_label}): {len(eval_train_df)} laga")
+    print(f"Eval Test  ({eval_test_label}): {len(eval_test_df)} laga")
+    print(f"Prod Train ({prod_train_label}): {len(prod_train_df)} laga")
     print(f"Urutan kelas konsisten  : {CLASSES}")
 
     # 2. Tuning TimeSeriesSplit(5) untuk kedua versi model
@@ -503,8 +605,8 @@ def main() -> None:
     print(f"Model Default (9 fitur  - Tanpa Odds) : alpha={best_alpha_no_odds} | CV Log-Loss={cv_ll_no_odds:.4f}")
     print(f"Model Opsional (12 fitur - Dengan Odds): alpha={best_alpha_with_odds} | CV Log-Loss={cv_ll_with_odds:.4f}")
 
-    # 3. Evaluasi Perbandingan pada Musim Uji 2024/25
-    print("\n--- 2. EVALUASI PERBANDINGAN PADA DATA UJI MUSIM 2024/25 ---")
+    # 3. Evaluasi Perbandingan pada Data Uji
+    print(f"\n--- 2. EVALUASI PERBANDINGAN PADA DATA UJI ({eval_test_label}) ---")
     sc_no_eval, rh_no_eval, ra_no_eval = fit_dual_poisson(
         eval_train_df[FEATURES_NO_ODDS], eval_train_df["FTHG"], eval_train_df["FTAG"], alpha=best_alpha_no_odds
     )
@@ -529,8 +631,8 @@ def main() -> None:
     eval_df = pd.DataFrame(eval_rows).sort_values("Log-Loss").reset_index(drop=True)
     print(eval_df.to_string(index=False))
 
-    # 4. Latih Ulang Model Produksi dengan Data Lengkap (2019/20 - 2024/25)
-    print("\n--- 3. PELATIHAN ULANG MODEL PRODUKSI (2019/20 - 2024/25) ---")
+    # 4. Latih Ulang Model Produksi dengan Data Lengkap
+    print(f"\n--- 3. PELATIHAN ULANG MODEL PRODUKSI ({prod_train_label}) ---")
     sc_no_prod, rh_no_prod, ra_no_prod = fit_dual_poisson(
         prod_train_df[FEATURES_NO_ODDS], prod_train_df["FTHG"], prod_train_df["FTAG"], alpha=best_alpha_no_odds
     )
@@ -544,7 +646,7 @@ def main() -> None:
         "features": FEATURES_NO_ODDS,
         "alpha": best_alpha_no_odds,
         "max_goals": MAX_GOALS,
-        "trained_seasons": "2019/20-2024/25",
+        "trained_seasons": prod_train_label,
         "n_train_matches": int(len(prod_train_df)),
         "scaler": sc_no_prod,
         "poisson_h": rh_no_prod,
@@ -556,12 +658,17 @@ def main() -> None:
         "features": FEATURES_WITH_ODDS,
         "alpha": best_alpha_with_odds,
         "max_goals": MAX_GOALS,
-        "trained_seasons": "2019/20-2024/25",
+        "trained_seasons": prod_train_label,
         "n_train_matches": int(len(prod_train_df)),
         "scaler": sc_wo_prod,
         "poisson_h": rh_wo_prod,
         "poisson_a": ra_wo_prod,
     }
+
+    # 5. Bangun Snapshot Kondisi Tim Terbaru & Riwayat Odds Pasangan Tim
+    teams_state = build_teams_state(df_full, elo_dict, team_logs)
+    matchup_odds = build_matchup_odds(df_full)
+    n_active = sum(1 for v in teams_state.values() if v["active_current"])
 
     def extract_json_params(bundle: dict[str, Any], cv_ll: float) -> dict[str, Any]:
         return {
@@ -570,7 +677,7 @@ def main() -> None:
             "features": bundle["features"],
             "alpha": float(bundle["alpha"]),
             "max_goals": int(bundle["max_goals"]),
-            "cv_log_loss_1920_2324": round(float(cv_ll), 4),
+            "cv_log_loss": round(float(cv_ll), 4),
             "trained_seasons": bundle["trained_seasons"],
             "n_train_matches": bundle["n_train_matches"],
             "scaler_mean": [float(x) for x in bundle["scaler"].mean_],
@@ -583,18 +690,32 @@ def main() -> None:
 
     model_params = {
         "classes": CLASSES,
+        "dataset_summary": {
+            "source_file": DATA_PATH.name,
+            "seasons_range": seasons_range_label,
+            "trained_seasons": prod_train_label,
+            "eval_train_seasons": eval_train_label,
+            "eval_test_seasons": eval_test_label,
+            "latest_season": season_code_to_str(latest_season),
+            "latest_season_matches": latest_season_raw_count,
+            "latest_match_date": latest_date_str,
+            "total_matches_raw": int(len(df_full)),
+            "total_matches_clean": int(len(df_model)),
+            "n_train_matches": int(len(prod_train_df)),
+            "n_eval_test_matches": int(len(eval_test_df)),
+            "total_teams": int(len(teams_state)),
+            "active_teams_count": int(n_active),
+        },
         "elo_config": {"init": ELO_INIT, "home_advantage": ELO_HOME_ADV, "k_factor": ELO_K},
-        "evaluation_2425": eval_rows,
+        "evaluation_test": eval_rows,
         "no_odds": extract_json_params(bundle_no_odds, cv_ll_no_odds),
         "with_odds": extract_json_params(bundle_with_odds, cv_ll_with_odds),
     }
 
-    # 5. Bangun Snapshot Kondisi Tim Terbaru
-    teams_state = build_teams_state(df_full, elo_dict, team_logs)
-
     # 6. Validasi Anti-NaN & Paritas Joblib vs JSON
     assert_no_nan(model_params, "model_params")
     assert_no_nan(teams_state, "teams_state")
+    assert_no_nan(matchup_odds, "matchup_odds")
     diff_no = verify_json_parity(bundle_no_odds, model_params["no_odds"], eval_test_df[FEATURES_NO_ODDS].values[:20])
     diff_wo = verify_json_parity(bundle_with_odds, model_params["with_odds"], eval_test_df[FEATURES_WITH_ODDS].values[:20])
 
@@ -604,6 +725,7 @@ def main() -> None:
     path_joblib_wo = ARTIFACTS_DIR / "poisson_with_odds.joblib"
     path_model_json = ARTIFACTS_DIR / "model_params.json"
     path_teams_json = ARTIFACTS_DIR / "teams_state.json"
+    path_odds_json = ARTIFACTS_DIR / "matchup_odds.json"
 
     joblib.dump(bundle_no_odds, path_joblib_no)
     joblib.dump(bundle_with_odds, path_joblib_wo)
@@ -611,13 +733,20 @@ def main() -> None:
         json.dump(model_params, f, indent=2, ensure_ascii=False, allow_nan=False)
     with open(path_teams_json, "w", encoding="utf-8") as f:
         json.dump(teams_state, f, indent=2, ensure_ascii=False, allow_nan=False)
+    with open(path_odds_json, "w", encoding="utf-8") as f:
+        json.dump(matchup_odds, f, indent=2, ensure_ascii=False, allow_nan=False)
 
-    n_active = sum(1 for v in teams_state.values() if v["active_2425"])
-    print(f"Model produksi dilatih pada {len(prod_train_df)} laga (musim 19/20–24/25).")
+    print(f"Model produksi dilatih pada {len(prod_train_df)} laga (musim {prod_train_label}).")
     print(f"Paritas joblib vs JSON  : max_diff_no_odds={diff_no:.2e}, max_diff_with_odds={diff_wo:.2e}")
-    print(f"Snapshot tim diekspor   : {len(teams_state)} total tim ({n_active} tim aktif musim 2024/25)")
+    print(
+        f"Snapshot tim diekspor   : {len(teams_state)} total tim "
+        f"({n_active} tim aktif musim {season_code_to_str(latest_season)})"
+    )
+    print(
+        f"Odds musim {season_code_to_str(latest_season)}      : {len(matchup_odds)} pasangan kandang-tandang"
+    )
     print("\nArtefak tersimpan di:", ARTIFACTS_DIR)
-    for p in [path_joblib_no, path_joblib_wo, path_model_json, path_teams_json]:
+    for p in [path_joblib_no, path_joblib_wo, path_model_json, path_teams_json, path_odds_json]:
         print(f"  - {p.name} ({p.stat().st_size:,} bytes)")
 
 

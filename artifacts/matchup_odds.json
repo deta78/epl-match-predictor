@@ -1,0 +1,772 @@
+{
+  "Arsenal|Chelsea": {
+    "H": 1.67,
+    "D": 3.75,
+    "A": 5.25,
+    "date": "2026-09-06",
+    "season": "2026/27"
+  },
+  "Arsenal|Coventry": {
+    "H": 1.2,
+    "D": 7.0,
+    "A": 13.0,
+    "date": "2026-08-21",
+    "season": "2026/27"
+  },
+  "Arsenal|Everton": {
+    "H": 1.4,
+    "D": 4.6,
+    "A": 8.0,
+    "date": "2026-10-24",
+    "season": "2026/27"
+  },
+  "Arsenal|Hull": {
+    "H": 1.17,
+    "D": 7.5,
+    "A": 15.0,
+    "date": "2026-11-07",
+    "season": "2026/27"
+  },
+  "Arsenal|Leeds": {
+    "H": 1.4,
+    "D": 5.0,
+    "A": 7.5,
+    "date": "2026-10-10",
+    "season": "2026/27"
+  },
+  "Aston Villa|Arsenal": {
+    "H": 6.0,
+    "D": 4.1,
+    "A": 1.53,
+    "date": "2026-08-31",
+    "season": "2026/27"
+  },
+  "Aston Villa|Brentford": {
+    "H": 2.63,
+    "D": 3.5,
+    "A": 2.6,
+    "date": "2026-10-10",
+    "season": "2026/27"
+  },
+  "Aston Villa|Fulham": {
+    "H": 1.91,
+    "D": 3.75,
+    "A": 3.8,
+    "date": "2026-10-31",
+    "season": "2026/27"
+  },
+  "Aston Villa|Man City": {
+    "H": 5.0,
+    "D": 4.33,
+    "A": 1.62,
+    "date": "2026-10-24",
+    "season": "2026/27"
+  },
+  "Aston Villa|Nott'm Forest": {
+    "H": 2.2,
+    "D": 3.4,
+    "A": 3.25,
+    "date": "2026-09-12",
+    "season": "2026/27"
+  },
+  "Aston Villa|Sunderland": {
+    "H": 1.75,
+    "D": 3.8,
+    "A": 4.5,
+    "date": "2026-11-21",
+    "season": "2026/27"
+  },
+  "Bournemouth|Brentford": {
+    "H": 2.5,
+    "D": 3.6,
+    "A": 2.7,
+    "date": "2026-09-12",
+    "season": "2026/27"
+  },
+  "Bournemouth|Everton": {
+    "H": 2.05,
+    "D": 3.5,
+    "A": 3.6,
+    "date": "2026-08-29",
+    "season": "2026/27"
+  },
+  "Bournemouth|Leeds": {
+    "H": 2.1,
+    "D": 3.4,
+    "A": 3.5,
+    "date": "2026-10-31",
+    "season": "2026/27"
+  },
+  "Bournemouth|Liverpool": {
+    "H": 3.2,
+    "D": 3.8,
+    "A": 2.1,
+    "date": "2026-09-20",
+    "season": "2026/27"
+  },
+  "Bournemouth|Nott'm Forest": {
+    "H": 1.91,
+    "D": 3.5,
+    "A": 4.0,
+    "date": "2026-11-21",
+    "season": "2026/27"
+  },
+  "Bournemouth|Sunderland": {
+    "H": 2.05,
+    "D": 3.5,
+    "A": 3.6,
+    "date": "2026-10-18",
+    "season": "2026/27"
+  },
+  "Brentford|Chelsea": {
+    "H": 2.55,
+    "D": 3.8,
+    "A": 2.45,
+    "date": "2026-09-18",
+    "season": "2026/27"
+  },
+  "Brentford|Everton": {
+    "H": 2.15,
+    "D": 3.5,
+    "A": 3.3,
+    "date": "2026-11-23",
+    "season": "2026/27"
+  },
+  "Brentford|Liverpool": {
+    "H": 2.3,
+    "D": 3.75,
+    "A": 2.88,
+    "date": "2026-10-17",
+    "season": "2026/27"
+  },
+  "Brentford|Nott'm Forest": {
+    "H": 2.05,
+    "D": 3.6,
+    "A": 3.5,
+    "date": "2026-10-31",
+    "season": "2026/27"
+  },
+  "Brentford|Sunderland": {
+    "H": 1.62,
+    "D": 3.9,
+    "A": 5.5,
+    "date": "2026-09-05",
+    "season": "2026/27"
+  },
+  "Brentford|Tottenham": {
+    "H": 2.4,
+    "D": 3.7,
+    "A": 2.75,
+    "date": "2026-08-22",
+    "season": "2026/27"
+  },
+  "Brighton|Arsenal": {
+    "H": 5.0,
+    "D": 3.9,
+    "A": 1.67,
+    "date": "2026-09-19",
+    "season": "2026/27"
+  },
+  "Brighton|Aston Villa": {
+    "H": 2.15,
+    "D": 3.6,
+    "A": 3.0,
+    "date": "2026-08-23",
+    "season": "2026/27"
+  },
+  "Brighton|Brentford": {
+    "H": 1.9,
+    "D": 3.8,
+    "A": 3.7,
+    "date": "2026-11-08",
+    "season": "2026/27"
+  },
+  "Brighton|Crystal Palace": {
+    "H": 1.53,
+    "D": 4.5,
+    "A": 5.5,
+    "date": "2026-10-18",
+    "season": "2026/27"
+  },
+  "Brighton|Leeds": {
+    "H": 1.95,
+    "D": 3.5,
+    "A": 3.9,
+    "date": "2026-09-05",
+    "season": "2026/27"
+  },
+  "Chelsea|Bournemouth": {
+    "H": 1.65,
+    "D": 4.33,
+    "A": 4.5,
+    "date": "2026-10-10",
+    "season": "2026/27"
+  },
+  "Chelsea|Brighton": {
+    "H": 1.83,
+    "D": 4.0,
+    "A": 4.0,
+    "date": "2026-08-30",
+    "season": "2026/27"
+  },
+  "Chelsea|Hull": {
+    "H": 1.22,
+    "D": 6.5,
+    "A": 11.0,
+    "date": "2026-09-12",
+    "season": "2026/27"
+  },
+  "Chelsea|Leeds": {
+    "H": 1.85,
+    "D": 3.7,
+    "A": 4.0,
+    "date": "2026-11-21",
+    "season": "2026/27"
+  },
+  "Chelsea|Man United": {
+    "H": 1.83,
+    "D": 3.8,
+    "A": 4.1,
+    "date": "2026-10-31",
+    "season": "2026/27"
+  },
+  "Chelsea|Tottenham": {
+    "H": 1.7,
+    "D": 4.0,
+    "A": 4.5,
+    "date": "2026-10-24",
+    "season": "2026/27"
+  },
+  "Coventry|Brighton": {
+    "H": 3.8,
+    "D": 3.9,
+    "A": 1.9,
+    "date": "2026-09-13",
+    "season": "2026/27"
+  },
+  "Coventry|Crystal Palace": {
+    "H": 2.5,
+    "D": 3.5,
+    "A": 2.75,
+    "date": "2026-11-21",
+    "season": "2026/27"
+  },
+  "Coventry|Fulham": {
+    "H": 3.2,
+    "D": 3.4,
+    "A": 2.25,
+    "date": "2026-10-24",
+    "season": "2026/27"
+  },
+  "Coventry|Hull": {
+    "H": 1.9,
+    "D": 3.5,
+    "A": 4.2,
+    "date": "2026-08-29",
+    "season": "2026/27"
+  },
+  "Coventry|Newcastle": {
+    "H": 3.3,
+    "D": 3.7,
+    "A": 2.1,
+    "date": "2026-10-12",
+    "season": "2026/27"
+  },
+  "Coventry|Sunderland": {
+    "H": 3.2,
+    "D": 3.4,
+    "A": 2.25,
+    "date": "2026-10-31",
+    "season": "2026/27"
+  },
+  "Crystal Palace|Ipswich": {
+    "H": 1.85,
+    "D": 3.8,
+    "A": 3.9,
+    "date": "2026-09-12",
+    "season": "2026/27"
+  },
+  "Crystal Palace|Liverpool": {
+    "H": 5.5,
+    "D": 4.33,
+    "A": 1.57,
+    "date": "2026-11-08",
+    "season": "2026/27"
+  },
+  "Crystal Palace|Man City": {
+    "H": 5.0,
+    "D": 3.9,
+    "A": 1.67,
+    "date": "2026-08-28",
+    "season": "2026/27"
+  },
+  "Crystal Palace|Newcastle": {
+    "H": 2.9,
+    "D": 3.6,
+    "A": 2.3,
+    "date": "2026-10-25",
+    "season": "2026/27"
+  },
+  "Crystal Palace|Nott'm Forest": {
+    "H": 2.7,
+    "D": 3.2,
+    "A": 2.7,
+    "date": "2026-10-11",
+    "season": "2026/27"
+  },
+  "Everton|Chelsea": {
+    "H": 3.2,
+    "D": 3.8,
+    "A": 2.1,
+    "date": "2026-10-17",
+    "season": "2026/27"
+  },
+  "Everton|Coventry": {
+    "H": 1.7,
+    "D": 4.0,
+    "A": 4.75,
+    "date": "2026-11-06",
+    "season": "2026/27"
+  },
+  "Everton|Crystal Palace": {
+    "H": 2.15,
+    "D": 3.5,
+    "A": 3.3,
+    "date": "2026-08-22",
+    "season": "2026/27"
+  },
+  "Everton|Ipswich": {
+    "H": 1.75,
+    "D": 3.8,
+    "A": 4.5,
+    "date": "2026-09-19",
+    "season": "2026/27"
+  },
+  "Everton|Man United": {
+    "H": 3.3,
+    "D": 3.5,
+    "A": 2.1,
+    "date": "2026-09-06",
+    "season": "2026/27"
+  },
+  "Fulham|Chelsea": {
+    "H": 3.6,
+    "D": 3.8,
+    "A": 1.9,
+    "date": "2026-08-24",
+    "season": "2026/27"
+  },
+  "Fulham|Crystal Palace": {
+    "H": 2.3,
+    "D": 3.25,
+    "A": 3.25,
+    "date": "2026-09-05",
+    "season": "2026/27"
+  },
+  "Fulham|Hull": {
+    "H": 1.73,
+    "D": 3.9,
+    "A": 4.5,
+    "date": "2026-10-17",
+    "season": "2026/27"
+  },
+  "Fulham|Man United": {
+    "H": 3.5,
+    "D": 3.8,
+    "A": 2.0,
+    "date": "2026-09-20",
+    "season": "2026/27"
+  },
+  "Fulham|Newcastle": {
+    "H": 2.05,
+    "D": 3.6,
+    "A": 3.4,
+    "date": "2026-11-07",
+    "season": "2026/27"
+  },
+  "Hull|Aston Villa": {
+    "H": 4.2,
+    "D": 3.6,
+    "A": 1.85,
+    "date": "2026-09-05",
+    "season": "2026/27"
+  },
+  "Hull|Brentford": {
+    "H": 5.0,
+    "D": 3.8,
+    "A": 1.7,
+    "date": "2026-10-25",
+    "season": "2026/27"
+  },
+  "Hull|Brighton": {
+    "H": 6.5,
+    "D": 4.33,
+    "A": 1.5,
+    "date": "2026-11-22",
+    "season": "2026/27"
+  },
+  "Hull|Everton": {
+    "H": 3.7,
+    "D": 3.4,
+    "A": 2.05,
+    "date": "2026-10-11",
+    "season": "2026/27"
+  },
+  "Hull|Ipswich": {
+    "H": 2.6,
+    "D": 3.4,
+    "A": 2.7,
+    "date": "2026-10-31",
+    "season": "2026/27"
+  },
+  "Hull|Man United": {
+    "H": 8.5,
+    "D": 5.0,
+    "A": 1.36,
+    "date": "2026-08-22",
+    "season": "2026/27"
+  },
+  "Ipswich|Bournemouth": {
+    "H": 3.8,
+    "D": 3.75,
+    "A": 1.91,
+    "date": "2026-11-08",
+    "season": "2026/27"
+  },
+  "Ipswich|Fulham": {
+    "H": 2.8,
+    "D": 3.4,
+    "A": 2.5,
+    "date": "2026-10-10",
+    "season": "2026/27"
+  },
+  "Ipswich|Liverpool": {
+    "H": 5.25,
+    "D": 4.75,
+    "A": 1.5,
+    "date": "2026-09-04",
+    "season": "2026/27"
+  },
+  "Ipswich|Nott'm Forest": {
+    "H": 3.1,
+    "D": 3.4,
+    "A": 2.3,
+    "date": "2026-10-23",
+    "season": "2026/27"
+  },
+  "Ipswich|Sunderland": {
+    "H": 2.7,
+    "D": 3.3,
+    "A": 2.63,
+    "date": "2026-08-22",
+    "season": "2026/27"
+  },
+  "Leeds|Brentford": {
+    "H": 2.6,
+    "D": 3.3,
+    "A": 2.7,
+    "date": "2026-08-30",
+    "season": "2026/27"
+  },
+  "Leeds|Crystal Palace": {
+    "H": 1.73,
+    "D": 3.9,
+    "A": 4.75,
+    "date": "2026-09-20",
+    "season": "2026/27"
+  },
+  "Leeds|Man United": {
+    "H": 2.35,
+    "D": 3.6,
+    "A": 2.9,
+    "date": "2026-10-18",
+    "season": "2026/27"
+  },
+  "Leeds|Newcastle": {
+    "H": 2.38,
+    "D": 3.5,
+    "A": 2.88,
+    "date": "2026-09-14",
+    "season": "2026/27"
+  },
+  "Leeds|Tottenham": {
+    "H": 2.7,
+    "D": 3.3,
+    "A": 2.6,
+    "date": "2026-11-07",
+    "season": "2026/27"
+  },
+  "Liverpool|Arsenal": {
+    "H": 2.9,
+    "D": 3.4,
+    "A": 2.4,
+    "date": "2026-11-01",
+    "season": "2026/27"
+  },
+  "Liverpool|Brighton": {
+    "H": 2.1,
+    "D": 3.6,
+    "A": 3.4,
+    "date": "2026-10-25",
+    "season": "2026/27"
+  },
+  "Liverpool|Fulham": {
+    "H": 1.42,
+    "D": 5.0,
+    "A": 6.25,
+    "date": "2026-09-12",
+    "season": "2026/27"
+  },
+  "Liverpool|Man City": {
+    "H": 2.7,
+    "D": 3.6,
+    "A": 2.45,
+    "date": "2026-10-11",
+    "season": "2026/27"
+  },
+  "Liverpool|Man United": {
+    "H": 1.7,
+    "D": 4.2,
+    "A": 4.33,
+    "date": "2026-11-22",
+    "season": "2026/27"
+  },
+  "Liverpool|Nott'm Forest": {
+    "H": 1.5,
+    "D": 4.5,
+    "A": 5.75,
+    "date": "2026-08-29",
+    "season": "2026/27"
+  },
+  "Man City|Bournemouth": {
+    "H": 1.48,
+    "D": 4.5,
+    "A": 6.25,
+    "date": "2026-08-23",
+    "season": "2026/27"
+  },
+  "Man City|Brighton": {
+    "H": 1.6,
+    "D": 4.5,
+    "A": 4.75,
+    "date": "2026-10-31",
+    "season": "2026/27"
+  },
+  "Man City|Coventry": {
+    "H": 1.18,
+    "D": 8.0,
+    "A": 12.0,
+    "date": "2026-09-05",
+    "season": "2026/27"
+  },
+  "Man City|Fulham": {
+    "H": 1.36,
+    "D": 5.25,
+    "A": 7.0,
+    "date": "2026-11-21",
+    "season": "2026/27"
+  },
+  "Man City|Ipswich": {
+    "H": 1.22,
+    "D": 7.0,
+    "A": 11.0,
+    "date": "2026-10-17",
+    "season": "2026/27"
+  },
+  "Man City|Sunderland": {
+    "H": 1.3,
+    "D": 5.5,
+    "A": 9.0,
+    "date": "2026-09-20",
+    "season": "2026/27"
+  },
+  "Man United|Aston Villa": {
+    "H": 2.1,
+    "D": 3.6,
+    "A": 3.3,
+    "date": "2026-11-08",
+    "season": "2026/27"
+  },
+  "Man United|Bournemouth": {
+    "H": 2.15,
+    "D": 3.6,
+    "A": 3.25,
+    "date": "2026-10-25",
+    "season": "2026/27"
+  },
+  "Man United|Ipswich": {
+    "H": 1.42,
+    "D": 5.0,
+    "A": 7.0,
+    "date": "2026-08-30",
+    "season": "2026/27"
+  },
+  "Man United|Man City": {
+    "H": 3.25,
+    "D": 3.8,
+    "A": 2.1,
+    "date": "2026-09-13",
+    "season": "2026/27"
+  },
+  "Man United|Tottenham": {
+    "H": 1.7,
+    "D": 4.2,
+    "A": 4.5,
+    "date": "2026-10-10",
+    "season": "2026/27"
+  },
+  "Newcastle|Arsenal": {
+    "H": 5.75,
+    "D": 4.2,
+    "A": 1.57,
+    "date": "2026-11-21",
+    "season": "2026/27"
+  },
+  "Newcastle|Aston Villa": {
+    "H": 2.25,
+    "D": 3.6,
+    "A": 3.0,
+    "date": "2026-10-17",
+    "season": "2026/27"
+  },
+  "Newcastle|Bournemouth": {
+    "H": 2.1,
+    "D": 3.6,
+    "A": 3.3,
+    "date": "2026-09-05",
+    "season": "2026/27"
+  },
+  "Newcastle|Everton": {
+    "H": 2.3,
+    "D": 3.5,
+    "A": 3.0,
+    "date": "2026-11-02",
+    "season": "2026/27"
+  },
+  "Newcastle|Hull": {
+    "H": 1.6,
+    "D": 4.33,
+    "A": 5.0,
+    "date": "2026-09-19",
+    "season": "2026/27"
+  },
+  "Newcastle|Liverpool": {
+    "H": 4.0,
+    "D": 3.8,
+    "A": 1.9,
+    "date": "2026-08-23",
+    "season": "2026/27"
+  },
+  "Nott'm Forest|Arsenal": {
+    "H": 6.0,
+    "D": 3.9,
+    "A": 1.6,
+    "date": "2026-10-18",
+    "season": "2026/27"
+  },
+  "Nott'm Forest|Coventry": {
+    "H": 1.57,
+    "D": 4.0,
+    "A": 5.75,
+    "date": "2026-09-19",
+    "season": "2026/27"
+  },
+  "Nott'm Forest|Leeds": {
+    "H": 2.3,
+    "D": 3.4,
+    "A": 3.1,
+    "date": "2026-08-22",
+    "season": "2026/27"
+  },
+  "Nott'm Forest|Man City": {
+    "H": 4.75,
+    "D": 4.0,
+    "A": 1.7,
+    "date": "2026-11-07",
+    "season": "2026/27"
+  },
+  "Nott'm Forest|Tottenham": {
+    "H": 2.4,
+    "D": 3.4,
+    "A": 2.9,
+    "date": "2026-09-05",
+    "season": "2026/27"
+  },
+  "Sunderland|Arsenal": {
+    "H": 7.5,
+    "D": 4.1,
+    "A": 1.48,
+    "date": "2026-09-12",
+    "season": "2026/27"
+  },
+  "Sunderland|Brighton": {
+    "H": 3.1,
+    "D": 3.5,
+    "A": 2.25,
+    "date": "2026-10-10",
+    "season": "2026/27"
+  },
+  "Sunderland|Chelsea": {
+    "H": 3.9,
+    "D": 3.6,
+    "A": 1.91,
+    "date": "2026-11-08",
+    "season": "2026/27"
+  },
+  "Sunderland|Fulham": {
+    "H": 2.4,
+    "D": 3.2,
+    "A": 3.1,
+    "date": "2026-08-30",
+    "season": "2026/27"
+  },
+  "Sunderland|Leeds": {
+    "H": 3.1,
+    "D": 3.2,
+    "A": 2.4,
+    "date": "2026-10-25",
+    "season": "2026/27"
+  },
+  "Tottenham|Aston Villa": {
+    "H": 2.0,
+    "D": 3.5,
+    "A": 3.7,
+    "date": "2026-09-19",
+    "season": "2026/27"
+  },
+  "Tottenham|Coventry": {
+    "H": 1.45,
+    "D": 4.5,
+    "A": 7.0,
+    "date": "2026-10-19",
+    "season": "2026/27"
+  },
+  "Tottenham|Crystal Palace": {
+    "H": 1.53,
+    "D": 4.5,
+    "A": 5.5,
+    "date": "2026-10-31",
+    "season": "2026/27"
+  },
+  "Tottenham|Everton": {
+    "H": 2.0,
+    "D": 3.6,
+    "A": 3.6,
+    "date": "2026-09-12",
+    "season": "2026/27"
+  },
+  "Tottenham|Ipswich": {
+    "H": 1.53,
+    "D": 4.33,
+    "A": 5.5,
+    "date": "2026-11-21",
+    "season": "2026/27"
+  },
+  "Tottenham|Newcastle": {
+    "H": 2.25,
+    "D": 3.75,
+    "A": 2.9,
+    "date": "2026-08-29",
+    "season": "2026/27"
+  }
+}
