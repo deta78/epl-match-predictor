@@ -9,6 +9,7 @@ dan `artifacts/teams_state.json`).
 from __future__ import annotations
 
 import base64
+import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,7 @@ BASE_DIR = Path(__file__).resolve().parent
 TEAMS_STATE_PATH = BASE_DIR / "artifacts" / "teams_state.json"
 MATCHUP_ODDS_PATH = BASE_DIR / "artifacts" / "matchup_odds.json"
 MODEL_PARAMS_PATH = BASE_DIR / "artifacts" / "model_params.json"
+DATASET_CSV_PATH = BASE_DIR / "EPL_2018_2027_under_1mb.csv"
 LOGOS_DIR = BASE_DIR / "assets" / "logos"
 
 TEAM_META: dict[str, tuple[str, str, str]] = {
@@ -148,6 +150,31 @@ def _hex_to_rgba(hex_color: str, alpha: float) -> str:
     return f"rgba({r}, {g}, {b}, {alpha})"
 
 
+def _tint_on_slate(hex_color: str, alpha: float = 0.40) -> str:
+    """Mencampur warna klub di atas dasar gelap #1E293B agar teks putih di dalam bar selalu tajam."""
+    r, g, b = _hex_to_rgb(hex_color)
+    base_r, base_g, base_b = 30, 41, 59
+    eff_alpha = 0.26 if _color_family(hex_color) == "white" else alpha
+    rb = round(base_r * (1.0 - eff_alpha) + r * eff_alpha)
+    gb = round(base_g * (1.0 - eff_alpha) + g * eff_alpha)
+    bb = round(base_b * (1.0 - eff_alpha) + b * eff_alpha)
+    return f"#{rb:02X}{gb:02X}{bb:02X}"
+
+
+def _round_pct_triplet(c_h: int, c_d: int, c_a: int) -> tuple[int, int, int]:
+    """Membulatkan 3 angka ke persentase bulat yang dijamin berjumlah tepat 100%."""
+    total = c_h + c_d + c_a
+    if total <= 0:
+        return 0, 0, 0
+    raw = [(c_h * 100.0) / total, (c_d * 100.0) / total, (c_a * 100.0) / total]
+    floors = [int(x) for x in raw]
+    rem = 100 - sum(floors)
+    order = sorted(range(3), key=lambda i: (raw[i] - floors[i], raw[i]), reverse=True)
+    for idx in order[:rem]:
+        floors[idx] += 1
+    return floors[0], floors[1], floors[2]
+
+
 def resolve_match_colors(home_team: str, away_team: str) -> tuple[str, str]:
     """
     Mengembalikan (home_color, away_color) sesuai warna ciri khas tim.
@@ -189,6 +216,133 @@ def load_model_params() -> dict[str, Any]:
     if MODEL_PARAMS_PATH.exists():
         return _load_json_cached(str(MODEL_PARAMS_PATH), MODEL_PARAMS_PATH.stat().st_mtime)
     return {}
+
+
+@st.cache_data
+def _load_h2h_index_cached(csv_path_str: str, mtime: float) -> dict[str, dict[str, Any]]:
+    """Membangun indeks rekor pertemuan (Head-to-Head) antar semua pasangan klub dari CSV."""
+    index: dict[str, dict[str, Any]] = {}
+    with open(csv_path_str, "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            ht = (row.get("HomeTeam") or "").strip()
+            at = (row.get("AwayTeam") or "").strip()
+            ftr = (row.get("FTR") or "").strip()
+            if not ht or not at or ftr not in ("H", "D", "A"):
+                continue
+
+            try:
+                hg = int(float(row["FTHG"]))
+                ag = int(float(row["FTAG"]))
+            except (KeyError, ValueError, TypeError):
+                hg, ag = 0, 0
+
+            raw_date = (row.get("Date") or "").strip()
+            parts = raw_date.split("/")
+            if len(parts) == 3:
+                d_str, m_str, y_str = parts
+                iso_date = f"{int(y_str):04d}-{int(m_str):02d}-{int(d_str):02d}"
+            else:
+                iso_date = raw_date
+
+            t1, t2 = (ht, at) if ht < at else (at, ht)
+            pair_key = f"{t1}|{t2}"
+            rec = index.get(pair_key)
+            if rec is None:
+                rec = {
+                    "matches": 0,
+                    "t1_wins": 0,
+                    "t2_wins": 0,
+                    "draws": 0,
+                    "t1_goals": 0,
+                    "t2_goals": 0,
+                    "last_match": None,
+                }
+                index[pair_key] = rec
+
+            rec["matches"] += 1
+            if ftr == "D":
+                rec["draws"] += 1
+            elif (ftr == "H" and ht == t1) or (ftr == "A" and at == t1):
+                rec["t1_wins"] += 1
+            else:
+                rec["t2_wins"] += 1
+
+            if ht == t1:
+                rec["t1_goals"] += hg
+                rec["t2_goals"] += ag
+            else:
+                rec["t1_goals"] += ag
+                rec["t2_goals"] += hg
+
+            prev_last = rec["last_match"]
+            if prev_last is None or iso_date >= prev_last["iso_date"]:
+                rec["last_match"] = {
+                    "iso_date": iso_date,
+                    "home": ht,
+                    "away": at,
+                    "hg": hg,
+                    "ag": ag,
+                }
+    return index
+
+
+def load_h2h_index() -> dict[str, dict[str, Any]]:
+    if DATASET_CSV_PATH.exists():
+        return _load_h2h_index_cached(str(DATASET_CSV_PATH), DATASET_CSV_PATH.stat().st_mtime)
+    return {}
+
+
+def get_h2h_stats(
+    home_team: str,
+    away_team: str,
+    h2h_index: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    """Mengambil statistik Head-to-Head terarah untuk pasangan (home_team, away_team)."""
+    t1, t2 = (home_team, away_team) if home_team < away_team else (away_team, home_team)
+    rec = h2h_index.get(f"{t1}|{t2}")
+    if not rec or rec["matches"] == 0:
+        return {
+            "total": 0,
+            "home_wins": 0,
+            "draws": 0,
+            "away_wins": 0,
+            "home_goals": 0,
+            "away_goals": 0,
+            "pct_h": 0,
+            "pct_d": 0,
+            "pct_a": 0,
+            "bar_w_h": 0.0,
+            "bar_w_d": 0.0,
+            "bar_w_a": 0.0,
+            "last_match": None,
+        }
+
+    total = int(rec["matches"])
+    if home_team == t1:
+        h_wins, a_wins = int(rec["t1_wins"]), int(rec["t2_wins"])
+        h_goals, a_goals = int(rec["t1_goals"]), int(rec["t2_goals"])
+    else:
+        h_wins, a_wins = int(rec["t2_wins"]), int(rec["t1_wins"])
+        h_goals, a_goals = int(rec["t2_goals"]), int(rec["t1_goals"])
+    draws = int(rec["draws"])
+    pct_h, pct_d, pct_a = _round_pct_triplet(h_wins, draws, a_wins)
+
+    return {
+        "total": total,
+        "home_wins": h_wins,
+        "draws": draws,
+        "away_wins": a_wins,
+        "home_goals": h_goals,
+        "away_goals": a_goals,
+        "pct_h": pct_h,
+        "pct_d": pct_d,
+        "pct_a": pct_a,
+        "bar_w_h": (h_wins * 100.0) / total,
+        "bar_w_d": (draws * 100.0) / total,
+        "bar_w_a": (a_wins * 100.0) / total,
+        "last_match": rec["last_match"],
+    }
 
 
 MONTHS_ID = {
@@ -507,21 +661,6 @@ render_html(
         box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.25) !important;
     }
 
-    button[kind="primary"] {
-        background: linear-gradient(135deg, #7C3AED, #6D28D9) !important;
-        color: #FFFFFF !important;
-        border: 1px solid rgba(167, 139, 250, 0.3) !important;
-        border-radius: 12px !important;
-        height: 46px !important;
-        font-weight: 700 !important;
-        font-size: 0.92rem !important;
-        letter-spacing: -0.01em;
-        box-shadow: 0 2px 10px rgba(124, 58, 237, 0.3);
-    }
-    button[kind="primary"]:hover {
-        background: linear-gradient(135deg, #8B5CF6, #7C3AED) !important;
-    }
-
     button[kind="secondary"] {
         background-color: #1E293B !important;
         color: #E2E8F0 !important;
@@ -566,7 +705,7 @@ render_html(
 
     .kpi-grid {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 1rem;
         margin-top: 1.25rem;
     }
@@ -577,33 +716,16 @@ render_html(
         background: #1E293B;
         position: relative;
     }
-    .kpi-box.featured {
-        background: linear-gradient(135deg, rgba(124, 58, 237, 0.18), rgba(88, 28, 135, 0.12));
-        border-color: rgba(167, 139, 250, 0.35);
-    }
     .kpi-top {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 0.45rem;
+        margin-bottom: 0.4rem;
     }
     .kpi-label {
         font-size: 0.8rem;
         font-weight: 600;
         color: #94A3B8;
-    }
-    .kpi-box.featured .kpi-label {
-        color: #DDD6FE;
-    }
-    .kpi-icon {
-        width: 26px;
-        height: 26px;
-        border-radius: 8px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 13px;
-        font-weight: 700;
     }
     .kpi-value {
         font-size: 1.18rem;
@@ -611,11 +733,6 @@ render_html(
         color: #F8FAFC;
         line-height: 1.25;
         margin-bottom: 0.35rem;
-    }
-    .kpi-value.score-big {
-        font-size: 1.85rem;
-        color: #F5F3FF;
-        letter-spacing: 0.02em;
     }
     .kpi-sub {
         font-size: 0.78rem;
@@ -639,20 +756,7 @@ render_html(
         padding: 1rem 1.15rem;
     }
     .reason-head {
-        display: flex;
-        align-items: center;
-        gap: 0.6rem;
-        margin-bottom: 0.55rem;
-    }
-    .reason-icon {
-        width: 28px;
-        height: 28px;
-        border-radius: 8px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 14px;
-        flex-shrink: 0;
+        margin-bottom: 0.45rem;
     }
     .reason-title {
         font-size: 0.85rem;
@@ -719,6 +823,140 @@ render_html(
         overflow: hidden;
     }
 
+    .h2h-wrap {
+        display: grid;
+        grid-template-columns: 165px minmax(0, 1fr) 165px;
+        align-items: start;
+        gap: 0.25rem;
+        margin-top: 0.5rem;
+    }
+    .h2h-team-col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        padding-top: 43px;
+    }
+    .h2h-logo-box {
+        width: 72px;
+        height: 72px;
+        border-radius: 14px;
+        background: #1E293B;
+        border: 1px solid #334155;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+    }
+    .h2h-team-name {
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: #F8FAFC;
+        margin-top: 0.55rem;
+        line-height: 1.25;
+    }
+    .h2h-team-pct {
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: #94A3B8;
+        margin-top: 0.15rem;
+    }
+    .h2h-center-col {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+    }
+    .h2h-total-head {
+        height: 52px;
+        margin-bottom: 8px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+    }
+    .h2h-total-num {
+        font-size: 1.6rem;
+        font-weight: 800;
+        color: #F8FAFC;
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+    }
+    .h2h-total-lbl {
+        font-size: 0.84rem;
+        font-weight: 500;
+        color: #94A3B8;
+        margin-top: 2px;
+    }
+    .h2h-bar-row {
+        display: flex;
+        align-items: center;
+        height: 38px;
+        width: 100%;
+    }
+    .h2h-conn {
+        width: 30px;
+        height: 2px;
+        background: #475569;
+        flex-shrink: 0;
+    }
+    .h2h-conn.left { margin-right: 8px; }
+    .h2h-conn.right { margin-left: 8px; }
+    .h2h-bar-track {
+        flex: 1;
+        height: 38px;
+        border-radius: 7px;
+        overflow: hidden;
+        display: flex;
+        background: #1E293B;
+        border: 1px solid #334155;
+    }
+    .h2h-seg {
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.85rem;
+        font-weight: 800;
+        color: #F8FAFC;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+        white-space: nowrap;
+        overflow: hidden;
+        transition: width 0.3s ease;
+    }
+    .h2h-seg + .h2h-seg {
+        border-left: 2px solid #111827;
+    }
+    .h2h-under-bar {
+        position: relative;
+        margin-left: 38px;
+        margin-right: 38px;
+        min-height: 64px;
+    }
+    .h2h-wins-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-top: 7px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #CBD5E1;
+    }
+    .h2h-draw-callout {
+        position: absolute;
+        top: 0;
+        transform: translateX(-50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+    .h2h-draw-stem {
+        width: 2px;
+        height: 22px;
+        background: #475569;
+        margin-bottom: 4px;
+    }
+
     @media (max-width: 900px) {
         .kpi-grid, .reason-grid {
             grid-template-columns: 1fr;
@@ -729,6 +967,16 @@ render_html(
         }
         .comp-left, .comp-right {
             justify-content: center;
+        }
+        .h2h-wrap {
+            grid-template-columns: 96px minmax(0, 1fr) 96px;
+        }
+        .h2h-conn {
+            display: none;
+        }
+        .h2h-under-bar {
+            margin-left: 0;
+            margin-right: 0;
         }
     }
     </style>
@@ -742,14 +990,12 @@ render_html(
 teams_state = load_teams_state()
 matchup_odds = load_matchup_odds()
 model_params = load_model_params()
+h2h_index = load_h2h_index()
 ds_summary = model_params.get("dataset_summary", {})
 
 active_teams = sorted(
     [t for t, info in teams_state.items() if info.get("active_current", info.get("active_2425"))]
 )
-all_teams = sorted(teams_state.keys())
-inactive_teams = sorted([t for t in all_teams if t not in active_teams])
-
 latest_season_label = ds_summary.get("latest_season") or next(
     (info.get("active_season") for info in teams_state.values() if info.get("active_season")),
     "2026/27",
@@ -772,8 +1018,6 @@ if "home_team" not in st.session_state:
     st.session_state.home_team = "Arsenal" if "Arsenal" in active_teams else active_teams[0]
 if "away_team" not in st.session_state:
     st.session_state.away_team = "Liverpool" if "Liverpool" in active_teams else active_teams[1]
-if "include_historical" not in st.session_state:
-    st.session_state.include_historical = False
 
 
 def swap_teams() -> None:
@@ -794,7 +1038,7 @@ render_html(
                 Prediksi Pertandingan Liga Inggris
             </div>
             <div style="font-size:0.88rem;color:#94A3B8;margin-top:0.25rem;">
-                Analisis peluang menang, perkiraan skor, dan perbandingan performa berbasis data Premier League.
+                Analisis peluang menang, potensi gol, dan perbandingan performa berbasis data Premier League.
             </div>
         </div>
         <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
@@ -813,14 +1057,14 @@ render_html(
 # ---------------------------------------------------------------------------
 # Kartu 1: Pemilihan Tim & Panel Opsional (Kondisi Tim / Odds)
 # ---------------------------------------------------------------------------
-team_options = all_teams if st.session_state.include_historical else active_teams
+team_options = active_teams
 if st.session_state.home_team not in team_options:
     st.session_state.home_team = team_options[0]
 if st.session_state.away_team not in team_options:
     st.session_state.away_team = team_options[1] if len(team_options) > 1 else team_options[0]
 
 with st.container(border=True):
-    c_home, c_swap, c_away, c_btn = st.columns([4.15, 0.65, 4.15, 1.85], gap="small")
+    c_home, c_swap, c_away = st.columns([4.65, 0.7, 4.65], gap="small")
     preview_h_color, preview_a_color = resolve_match_colors(
         st.session_state.home_team, st.session_state.away_team
     )
@@ -872,10 +1116,6 @@ with st.container(border=True):
             label_visibility="collapsed",
         )
 
-    with c_btn:
-        render_html('<div style="height:26px;"></div>')
-        st.button("Lihat Prediksi", type="primary", use_container_width=True)
-
     render_html('<hr style="margin:0.85rem 0 0.55rem 0;border:none;border-top:1px solid #1E293B;">')
 
     home_team = st.session_state.home_team
@@ -883,35 +1123,13 @@ with st.container(border=True):
     h_default = teams_state[home_team]
     a_default = teams_state[away_team]
 
-    stale_notes: list[str] = []
-    if not h_default.get("active_current", h_default.get("active_2425", True)):
-        stale_notes.append(f"<strong>{home_team}</strong> (laga terakhir di EPL: {fmt_date_id(h_default['last_match_date'])})")
-    if not a_default.get("active_current", a_default.get("active_2425", True)) and away_team != home_team:
-        stale_notes.append(f"<strong>{away_team}</strong> (laga terakhir di EPL: {fmt_date_id(a_default['last_match_date'])})")
-
-    if stale_notes:
-        joined_stale = " dan ".join(stale_notes)
-        render_html(
-            f"""
-            <div style="margin-bottom:0.65rem;padding:0.62rem 0.9rem;border-radius:10px;
-                        background:rgba(245, 158, 11, 0.10);border:1px solid rgba(245, 158, 11, 0.32);
-                        font-size:0.79rem;color:#FDE68A;line-height:1.45;">
-                <strong>Catatan Data Historis:</strong> Klub {joined_stale} tidak bermain di musim {latest_season_label}.
-                Statistik yang digunakan berasal dari musim terakhirnya di Premier League sehingga mungkin kurang mencerminkan kondisi skuad saat ini
-                (dapat disesuaikan lewat tab <em>Simulasi Kondisi Tim</em>).
-            </div>
-            """
-        )
-
     odds_input: dict[str, float] | None = None
     overrides_input: dict[str, Any] | None = None
 
     exp_col, status_col = st.columns([3.2, 1.8])
     with exp_col:
         with st.expander("Pengaturan Tambahan & Simulasi (Opsional)", expanded=False):
-            tab_odds, tab_cond, tab_scope = st.tabs(
-                ["Peluang Pasar (Odds)", "Simulasi Kondisi Tim", "Daftar Klub"]
-            )
+            tab_odds, tab_cond = st.tabs(["Peluang Pasar (Odds)", "Simulasi Kondisi Tim"])
 
             with tab_odds:
                 st.caption(
@@ -1156,18 +1374,6 @@ with st.container(border=True):
                         },
                     }
 
-            with tab_scope:
-                st.caption(
-                    f"Secara bawaan hanya menampilkan **{len(active_teams)} klub aktif musim {latest_season_label}** "
-                    f"agar prediksi tetap relevan dengan musim terbaru dataset. "
-                    f"Jika dicentang, {len(inactive_teams)} klub dari musim sebelumnya akan memakai statistik dari laga terakhir mereka di EPL."
-                )
-                st.checkbox(
-                    f"Tampilkan juga {len(inactive_teams)} klub musim sebelumnya / degradasi (total {len(all_teams)} klub)",
-                    key="include_historical",
-                    help="Menambahkan " + ", ".join(inactive_teams) + ".",
-                )
-
     with status_col:
         status_parts = []
         if odds_input is not None:
@@ -1205,7 +1411,6 @@ pct_a = 100 - pct_h - pct_d
 
 lam_h = result["expected_goals"]["lambda_home"]
 lam_a = result["expected_goals"]["lambda_away"]
-top_scores = result["top_scores"]
 over_2_5_pct = round(result["over_2_5_prob"] * 100)
 btts_pct = round(result["btts_prob"] * 100)
 
@@ -1238,10 +1443,6 @@ narrative = build_narrative(
 # ---------------------------------------------------------------------------
 # Kartu 2: HASIL PREDIKSI UTAMA
 # ---------------------------------------------------------------------------
-s0 = f"{top_scores[0]['home_goals']} – {top_scores[0]['away_goals']}"
-s1 = f"{top_scores[1]['home_goals']} - {top_scores[1]['away_goals']}"
-s2 = f"{top_scores[2]['home_goals']} - {top_scores[2]['away_goals']}"
-
 mode_pill = (
     '<span style="display:inline-flex;align-items:center;padding:0.18rem 0.6rem;border-radius:9999px;'
     'background:rgba(139, 92, 246, 0.18);color:#DDD6FE;font-size:0.72rem;font-weight:700;">+ Data Peluang Pasar</span>'
@@ -1294,20 +1495,9 @@ render_html(
             </div>
         </div>
         <div class="kpi-grid">
-            <div class="kpi-box featured">
-                <div class="kpi-top">
-                    <span class="kpi-label">Perkiraan Skor Paling Mungkin</span>
-                    <span class="kpi-icon" style="background:rgba(139, 92, 246, 0.25);color:#DDD6FE;">&#9678;</span>
-                </div>
-                <div class="kpi-value score-big">{s0}</div>
-                <div class="kpi-sub">
-                    Alternatif terdekat: <strong>{s1}</strong> dan <strong>{s2}</strong>
-                </div>
-            </div>
             <div class="kpi-box">
                 <div class="kpi-top">
                     <span class="kpi-label">Perkiraan Jumlah Gol</span>
-                    <span class="kpi-icon" style="background:rgba(16, 185, 129, 0.18);color:#34D399;">&#9889;</span>
                 </div>
                 <div class="kpi-value">{goal_label}</div>
                 <div class="kpi-sub">
@@ -1318,7 +1508,6 @@ render_html(
             <div class="kpi-box">
                 <div class="kpi-top">
                     <span class="kpi-label">Kedua Tim Cetak Gol</span>
-                    <span class="kpi-icon" style="background:rgba(59, 130, 246, 0.18);color:#60A5FA;">&#10003;</span>
                 </div>
                 <div class="kpi-value">{btts_label}</div>
                 <div class="kpi-sub">
@@ -1326,6 +1515,127 @@ render_html(
                 </div>
             </div>
         </div>
+    </div>
+    """
+)
+
+
+# ---------------------------------------------------------------------------
+# Kartu 2B: Rekor Pertemuan (Head-to-Head)
+# ---------------------------------------------------------------------------
+h2h = get_h2h_stats(home_team, away_team, h2h_index)
+h2h_home_bg = _tint_on_slate(home_color, 0.44)
+h2h_draw_accent = (
+    "#F59E0B"
+    if _color_family(home_color) not in ("yellow_gold", "orange")
+    and _color_family(away_color) not in ("yellow_gold", "orange")
+    else "#94A3B8"
+)
+h2h_draw_bg = _tint_on_slate(h2h_draw_accent, 0.36)
+h2h_away_bg = _tint_on_slate(away_color, 0.44)
+
+if h2h["total"] == 0:
+    h2h_segments_html = (
+        f'<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;'
+        f'font-size:0.78rem;font-weight:600;color:#64748B;">'
+        f'Belum pernah bertemu di Premier League ({seasons_range_label})</div>'
+    )
+    h2h_stem_pct = 50.0
+    h2h_footer_html = ""
+else:
+    seg_parts: list[str] = []
+    if h2h["home_wins"] > 0:
+        lbl_h = f"{h2h['pct_h']}%" if h2h["bar_w_h"] >= 6.0 else ""
+        seg_parts.append(
+            f'<div class="h2h-seg" style="width:{h2h["bar_w_h"]:.2f}%;background:{h2h_home_bg};">{lbl_h}</div>'
+        )
+    if h2h["draws"] > 0:
+        lbl_d = f"{h2h['pct_d']}%" if h2h["bar_w_d"] >= 6.0 else ""
+        seg_parts.append(
+            f'<div class="h2h-seg" style="width:{h2h["bar_w_d"]:.2f}%;background:{h2h_draw_bg};">{lbl_d}</div>'
+        )
+    if h2h["away_wins"] > 0:
+        lbl_a = f"{h2h['pct_a']}%" if h2h["bar_w_a"] >= 6.0 else ""
+        seg_parts.append(
+            f'<div class="h2h-seg" style="width:{h2h["bar_w_a"]:.2f}%;background:{h2h_away_bg};">{lbl_a}</div>'
+        )
+    h2h_segments_html = "".join(seg_parts)
+    h2h_stem_pct = (
+        min(78.0, max(22.0, h2h["bar_w_h"] + (h2h["bar_w_d"] / 2.0)))
+        if h2h["draws"] > 0
+        else 50.0
+    )
+    lm = h2h["last_match"]
+    h2h_footer_html = (
+        f'<div style="margin-top:0.95rem;padding-top:0.75rem;border-top:1px solid #1E293B;'
+        f'display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;'
+        f'font-size:0.77rem;color:#94A3B8;">'
+        f'<span>Pertemuan terakhir ({fmt_date_id(lm["iso_date"])}): '
+        f'<strong style="color:#E2E8F0;">{lm["home"]} {lm["hg"]} &ndash; {lm["ag"]} {lm["away"]}</strong></span>'
+        f'<span>Agregat gol pertemuan: '
+        f'<strong style="color:{home_color};">{home_team} {h2h["home_goals"]}</strong> &ndash; '
+        f'<strong style="color:{away_color};">{h2h["away_goals"]} {away_team}</strong></span>'
+        f'</div>'
+        if lm
+        else ""
+    )
+
+render_html(
+    f"""
+    <div class="epl-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+            <span style="font-size:0.72rem;font-weight:700;letter-spacing:0.06em;color:#64748B;text-transform:uppercase;">
+                REKOR PERTEMUAN (HEAD-TO-HEAD)
+            </span>
+            <span style="font-size:0.75rem;font-weight:600;color:#94A3B8;">
+                Premier League {seasons_range_label}
+            </span>
+        </div>
+        <div class="h2h-wrap">
+            <div class="h2h-team-col">
+                <div class="h2h-logo-box" style="border-color:{_hex_to_rgba(home_color, 0.42)};">
+                    {team_badge_html(home_team, size=46)}
+                </div>
+                <div class="h2h-team-name">{home_team}</div>
+                <div class="h2h-team-pct">({h2h['pct_h']}%)</div>
+            </div>
+            <div class="h2h-center-col">
+                <div class="h2h-total-head">
+                    <div class="h2h-total-num">{h2h['total']}</div>
+                    <div class="h2h-total-lbl">Pertemuan</div>
+                </div>
+                <div class="h2h-bar-row">
+                    <div class="h2h-conn left"></div>
+                    <div class="h2h-bar-track">
+                        {h2h_segments_html}
+                    </div>
+                    <div class="h2h-conn right"></div>
+                </div>
+                <div class="h2h-under-bar">
+                    <div class="h2h-wins-row">
+                        <span><strong style="color:{home_color};">{h2h['home_wins']}</strong> Menang</span>
+                        <span><strong style="color:{away_color};">{h2h['away_wins']}</strong> Menang</span>
+                    </div>
+                    <div class="h2h-draw-callout" style="left:{h2h_stem_pct:.2f}%;">
+                        <div class="h2h-draw-stem"></div>
+                        <div style="font-size:0.85rem;font-weight:700;color:#E2E8F0;white-space:nowrap;line-height:1.2;">
+                            {h2h['draws']} Seri
+                        </div>
+                        <div style="font-size:0.81rem;font-weight:600;color:#94A3B8;margin-top:1px;">
+                            ({h2h['pct_d']}%)
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="h2h-team-col">
+                <div class="h2h-logo-box" style="border-color:{_hex_to_rgba(away_color, 0.42)};">
+                    {team_badge_html(away_team, size=46)}
+                </div>
+                <div class="h2h-team-name">{away_team}</div>
+                <div class="h2h-team-pct">({h2h['pct_a']}%)</div>
+            </div>
+        </div>
+        {h2h_footer_html}
     </div>
     """
 )
@@ -1361,21 +1671,18 @@ render_html(
         <div class="reason-grid">
             <div class="reason-box">
                 <div class="reason-head">
-                    <span class="reason-icon" style="background:rgba(16, 185, 129, 0.18);color:#34D399;">&#8962;</span>
                     <span class="reason-title">Faktor Kandang &amp; Kekuatan Tim</span>
                 </div>
                 <div class="reason-text">{narrative['card1']}</div>
             </div>
             <div class="reason-box">
                 <div class="reason-head">
-                    <span class="reason-icon" style="background:rgba(139, 92, 246, 0.2);color:#C4B5FD;">&#8599;</span>
                     <span class="reason-title">Tren 5 Laga Terakhir</span>
                 </div>
                 <div class="reason-text">{narrative['card2']}</div>
             </div>
             <div class="reason-box">
                 <div class="reason-head">
-                    <span class="reason-icon" style="background:rgba(59, 130, 246, 0.18);color:#60A5FA;">&#8853;</span>
                     <span class="reason-title">Adu Serangan vs Pertahanan</span>
                 </div>
                 <div class="reason-text">{narrative['card3']}</div>
