@@ -458,12 +458,11 @@ def last5_badges_html(results: list[str]) -> str:
         "K": ("#EF4444", "#FFFFFF"),
     }
     pills = [
-        f'<span style="display:inline-flex;align-items:center;justify-content:center;'
-        f'width:26px;height:26px;border-radius:9999px;background:{color_map.get(r, ("#475569", "#FFFFFF"))[0]};'
-        f'color:{color_map.get(r, ("#475569", "#FFFFFF"))[1]};font-size:11px;font-weight:700;">{r}</span>'
+        f'<span class="form-pill" style="background:{color_map.get(r, ("#475569", "#FFFFFF"))[0]};'
+        f'color:{color_map.get(r, ("#475569", "#FFFFFF"))[1]};">{r}</span>'
         for r in results
     ]
-    return '<div style="display:inline-flex;gap:6px;align-items:center;">' + "".join(pills) + "</div>"
+    return '<div class="form-badges">' + "".join(pills) + "</div>"
 
 
 def build_narrative(
@@ -618,6 +617,7 @@ render_html(
     .stApp {
         background-color: #0B0F19;
         background-image: radial-gradient(ellipse 80% 45% at 50% -15%, rgba(124, 58, 237, 0.16), transparent);
+        overflow-x: hidden;
     }
 
     .block-container {
@@ -626,6 +626,106 @@ render_html(
         padding-bottom: 2.5rem !important;
         padding-left: 2rem !important;
         padding-right: 2rem !important;
+    }
+
+    .page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-bottom: 1.15rem;
+    }
+    .page-title {
+        font-size: 1.75rem;
+        font-weight: 800;
+        color: #F8FAFC;
+        letter-spacing: -0.025em;
+        line-height: 1.15;
+    }
+    .page-subtitle {
+        font-size: 0.88rem;
+        color: #94A3B8;
+        margin-top: 0.25rem;
+        line-height: 1.45;
+    }
+    .snapshot-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        background: rgba(139, 92, 246, 0.15);
+        color: #DDD6FE;
+        padding: 0.42rem 0.9rem;
+        border-radius: 9999px;
+        font-size: 0.77rem;
+        font-weight: 700;
+        border: 1px solid rgba(139, 92, 246, 0.35);
+    }
+    .swap-spacer {
+        height: 26px;
+    }
+    .status-note {
+        text-align: right;
+        font-size: 0.78rem;
+        color: #64748B;
+        padding-top: 0.35rem;
+    }
+    .odds-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.65rem;
+        text-align: center;
+    }
+    .odds-item {
+        background: #111827;
+        border: 1px solid #1E293B;
+        border-radius: 10px;
+        padding: 0.55rem 0.5rem;
+    }
+    .pred-headline {
+        font-size: 1.45rem;
+        font-weight: 800;
+        color: #F8FAFC;
+        letter-spacing: -0.02em;
+        line-height: 1.25;
+        margin: 0.55rem 0 0.9rem 0;
+    }
+    .prob-legend {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 0.65rem;
+        font-size: 0.82rem;
+        font-weight: 700;
+    }
+    .prob-legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        color: #E2E8F0;
+    }
+    .prob-item-left {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+    }
+    .form-badges {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+    }
+    .form-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 9999px;
+        font-size: 11px;
+        font-weight: 700;
+        flex-shrink: 0;
     }
 
     #MainMenu {visibility: hidden;}
@@ -772,6 +872,7 @@ render_html(
     .comp-row {
         display: grid;
         grid-template-columns: 1fr 1.35fr 1fr;
+        grid-template-areas: "left center right";
         align-items: center;
         padding: 0.9rem 0;
         border-top: 1px solid #1E293B;
@@ -783,19 +884,47 @@ render_html(
         padding-bottom: 0.9rem;
     }
     .comp-left {
+        grid-area: left;
         display: flex;
         align-items: center;
         justify-content: flex-start;
         gap: 0.6rem;
+        min-width: 0;
     }
     .comp-center {
+        grid-area: center;
         text-align: center;
+        min-width: 0;
     }
     .comp-right {
+        grid-area: right;
         display: flex;
         align-items: center;
         justify-content: flex-end;
         gap: 0.6rem;
+        min-width: 0;
+    }
+    .comp-team-meta {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-width: 0;
+    }
+    .comp-team-meta.right {
+        flex-direction: row-reverse;
+    }
+    .comp-team-name {
+        font-size: 0.95rem;
+        font-weight: 800;
+        color: #F8FAFC;
+        line-height: 1.2;
+    }
+    .comp-role-pill {
+        font-size: 0.7rem;
+        font-weight: 700;
+        padding: 0.18rem 0.55rem;
+        border-radius: 6px;
+        white-space: nowrap;
     }
     .comp-metric-title {
         font-size: 0.84rem;
@@ -821,13 +950,18 @@ render_html(
         background: #1E293B;
         border-radius: 9999px;
         overflow: hidden;
+        flex-shrink: 0;
     }
 
     .h2h-wrap {
         display: grid;
         grid-template-columns: 165px minmax(0, 1fr) 165px;
+        grid-template-rows: auto auto;
+        grid-template-areas:
+            "home total away"
+            "home bar   away";
         align-items: start;
-        gap: 0.25rem;
+        gap: 0 0.25rem;
         margin-top: 0.5rem;
     }
     .h2h-team-col {
@@ -836,7 +970,10 @@ render_html(
         align-items: center;
         text-align: center;
         padding-top: 43px;
+        min-width: 0;
     }
+    .h2h-team-col.h2h-home { grid-area: home; }
+    .h2h-team-col.h2h-away { grid-area: away; }
     .h2h-logo-box {
         width: 72px;
         height: 72px;
@@ -847,6 +984,7 @@ render_html(
         align-items: center;
         justify-content: center;
         box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+        flex-shrink: 0;
     }
     .h2h-team-name {
         font-size: 0.92rem;
@@ -854,6 +992,7 @@ render_html(
         color: #F8FAFC;
         margin-top: 0.55rem;
         line-height: 1.25;
+        word-break: break-word;
     }
     .h2h-team-pct {
         font-size: 0.86rem;
@@ -861,12 +1000,8 @@ render_html(
         color: #94A3B8;
         margin-top: 0.15rem;
     }
-    .h2h-center-col {
-        display: flex;
-        flex-direction: column;
-        width: 100%;
-    }
     .h2h-total-head {
+        grid-area: total;
         height: 52px;
         margin-bottom: 8px;
         display: flex;
@@ -886,6 +1021,13 @@ render_html(
         font-weight: 500;
         color: #94A3B8;
         margin-top: 2px;
+    }
+    .h2h-bar-block {
+        grid-area: bar;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        min-width: 0;
     }
     .h2h-bar-row {
         display: flex;
@@ -956,27 +1098,227 @@ render_html(
         background: #475569;
         margin-bottom: 4px;
     }
+    .h2h-footer {
+        margin-top: 0.95rem;
+        padding-top: 0.75rem;
+        border-top: 1px solid #1E293B;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        font-size: 0.77rem;
+        color: #94A3B8;
+    }
 
     @media (max-width: 900px) {
         .kpi-grid, .reason-grid {
             grid-template-columns: 1fr;
+            gap: 0.75rem;
         }
-        .comp-row {
-            grid-template-columns: 1fr;
-            text-align: center;
+    }
+
+    @media (max-width: 768px) {
+        .block-container {
+            padding-top: 1rem !important;
+            padding-bottom: 2rem !important;
+            padding-left: 0.85rem !important;
+            padding-right: 0.85rem !important;
         }
-        .comp-left, .comp-right {
+        div[data-testid="stVerticalBlockBorderWrapper"] {
+            padding: 1rem !important;
+            border-radius: 14px !important;
+        }
+        .epl-card {
+            padding: 1.15rem 1rem;
+            border-radius: 14px;
+            margin-bottom: 0.95rem;
+        }
+        .page-title {
+            font-size: 1.35rem;
+        }
+        .page-subtitle {
+            font-size: 0.81rem;
+        }
+        .snapshot-pill {
+            font-size: 0.72rem;
+            padding: 0.34rem 0.75rem;
+        }
+        .pred-headline {
+            font-size: 1.18rem;
+            margin: 0.5rem 0 0.75rem 0;
+        }
+
+        /* Head-to-Head Mobile: Logo kiri & kanan di atas, bar full-width di bawah */
+        .h2h-wrap {
+            grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+            grid-template-areas:
+                "home total away"
+                "bar  bar   bar";
+            align-items: center;
+            gap: 0.8rem 0.45rem;
+            margin-top: 0.75rem;
+        }
+        .h2h-team-col {
+            padding-top: 0;
+        }
+        .h2h-logo-box {
+            width: 56px;
+            height: 56px;
+            border-radius: 12px;
+        }
+        .h2h-logo-box img,
+        .h2h-logo-box > span {
+            width: 36px !important;
+            height: 36px !important;
+        }
+        .h2h-team-name {
+            font-size: 0.82rem;
+            margin-top: 0.4rem;
+        }
+        .h2h-team-pct {
+            font-size: 0.78rem;
+        }
+        .h2h-total-head {
+            height: auto;
+            margin-bottom: 0;
+            padding: 0 0.3rem;
             justify-content: center;
         }
-        .h2h-wrap {
-            grid-template-columns: 96px minmax(0, 1fr) 96px;
+        .h2h-total-num {
+            font-size: 1.45rem;
+        }
+        .h2h-total-lbl {
+            font-size: 0.76rem;
         }
         .h2h-conn {
             display: none;
         }
+        .h2h-bar-track, .h2h-bar-row {
+            height: 34px;
+        }
+        .h2h-seg {
+            font-size: 0.79rem;
+        }
         .h2h-under-bar {
             margin-left: 0;
             margin-right: 0;
+            min-height: 60px;
+        }
+        .h2h-wins-row {
+            font-size: 0.8rem;
+        }
+        .h2h-footer {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.3rem;
+            font-size: 0.74rem;
+        }
+
+        /* Perbandingan Tim Mobile: Judul metrik di atas, nilai Kiri vs Kanan sejajar di bawah */
+        .comp-row {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            grid-template-areas:
+                "center center"
+                "left   right";
+            padding: 0.8rem 0;
+            gap: 0.45rem 0.55rem;
+        }
+        .comp-row.header-row {
+            padding-bottom: 0.8rem;
+            gap: 0.6rem 0.5rem;
+        }
+        .comp-left {
+            justify-content: flex-start;
+            gap: 0.45rem;
+        }
+        .comp-right {
+            justify-content: flex-end;
+            gap: 0.45rem;
+        }
+        .comp-row.header-row .comp-left img,
+        .comp-row.header-row .comp-right img,
+        .comp-row.header-row .comp-left > span,
+        .comp-row.header-row .comp-right > span {
+            width: 28px !important;
+            height: 28px !important;
+        }
+        .comp-team-meta {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 2px;
+        }
+        .comp-team-meta.right {
+            flex-direction: column;
+            align-items: flex-end;
+            text-align: right;
+        }
+        .comp-team-name {
+            font-size: 0.84rem;
+        }
+        .comp-role-pill {
+            font-size: 0.64rem;
+            padding: 0.12rem 0.42rem;
+        }
+        .comp-val {
+            font-size: 0.88rem;
+        }
+        .form-badges {
+            gap: 4px;
+        }
+        .form-pill {
+            width: 22px;
+            height: 22px;
+            font-size: 10px;
+        }
+        .comp-left.strength-side {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.32rem;
+        }
+        .comp-right.strength-side {
+            flex-direction: column-reverse;
+            align-items: flex-end;
+            gap: 0.32rem;
+        }
+        .strength-bar-wrap {
+            width: 100%;
+            max-width: 130px;
+        }
+    }
+
+    @media (max-width: 640px) {
+        .swap-spacer {
+            display: none;
+        }
+        .status-note {
+            text-align: left;
+            padding-top: 0.1rem;
+        }
+        .prob-legend {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0.38rem;
+        }
+        .prob-legend-item {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+        }
+        .prob-dash {
+            display: none;
+        }
+        .odds-grid {
+            grid-template-columns: 1fr;
+            gap: 0.45rem;
+            text-align: left;
+        }
+        .odds-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.5rem 0.75rem;
         }
     }
     </style>
@@ -1032,21 +1374,19 @@ def swap_teams() -> None:
 # ---------------------------------------------------------------------------
 render_html(
     f"""
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.75rem;margin-bottom:1.15rem;">
+    <div class="page-header">
         <div>
-            <div style="font-size:1.75rem;font-weight:800;color:#F8FAFC;letter-spacing:-0.025em;line-height:1.15;">
+            <div class="page-title">
                 Prediksi Pertandingan Liga Inggris
             </div>
-            <div style="font-size:0.88rem;color:#94A3B8;margin-top:0.25rem;">
+            <div class="page-subtitle">
                 Analisis peluang menang, potensi gol, dan perbandingan performa berbasis data Premier League.
             </div>
         </div>
         <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-            <div style="display:inline-flex;align-items:center;gap:0.45rem;background:rgba(139, 92, 246, 0.15);color:#DDD6FE;
-                        padding:0.42rem 0.9rem;border-radius:9999px;font-size:0.77rem;font-weight:700;
-                        border:1px solid rgba(139, 92, 246, 0.35);">
-                <span style="width:7px;height:7px;border-radius:9999px;background:#A78BFA;display:inline-block;"></span>
-                Snapshot Data: {snapshot_prefix} ({latest_date_label})
+            <div class="snapshot-pill">
+                <span style="width:7px;height:7px;border-radius:9999px;background:#A78BFA;display:inline-block;flex-shrink:0;"></span>
+                <span>Snapshot Data: {snapshot_prefix} ({latest_date_label})</span>
             </div>
         </div>
     </div>
@@ -1073,11 +1413,11 @@ with st.container(border=True):
         h_badge = team_badge_html(st.session_state.home_team, size=24)
         render_html(
             f"""
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:0.3rem;">
                 <span style="display:inline-flex;align-items:center;gap:7px;font-size:0.8rem;font-weight:600;color:#CBD5E1;">
                     {h_badge} Tuan Rumah (Kandang)
                 </span>
-                <span style="font-size:0.76rem;font-weight:700;color:{preview_h_color};">Main di Kandang</span>
+                <span style="font-size:0.75rem;font-weight:700;color:{preview_h_color};">Main di Kandang</span>
             </div>
             """
         )
@@ -1089,7 +1429,7 @@ with st.container(border=True):
         )
 
     with c_swap:
-        render_html('<div style="height:26px;"></div>')
+        render_html('<div class="swap-spacer"></div>')
         st.button(
             "⇄",
             on_click=swap_teams,
@@ -1101,11 +1441,11 @@ with st.container(border=True):
         a_badge = team_badge_html(st.session_state.away_team, size=24)
         render_html(
             f"""
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:0.3rem;">
                 <span style="display:inline-flex;align-items:center;gap:7px;font-size:0.8rem;font-weight:600;color:#CBD5E1;">
                     {a_badge} Tim Tamu (Tandang)
                 </span>
-                <span style="font-size:0.76rem;font-weight:700;color:{preview_a_color};">Main Tandang</span>
+                <span style="font-size:0.75rem;font-weight:700;color:{preview_a_color};">Main Tandang</span>
             </div>
             """
         )
@@ -1217,21 +1557,27 @@ with st.container(border=True):
                                         {source_note}
                                     </span>
                                 </div>
-                                <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.65rem;text-align:center;">
-                                    <div style="background:#111827;border:1px solid #1E293B;border-radius:10px;padding:0.55rem 0.5rem;">
-                                        <div style="font-size:0.75rem;color:#94A3B8;font-weight:600;">{home_team} Menang</div>
+                                <div class="odds-grid">
+                                    <div class="odds-item">
+                                        <div>
+                                            <div style="font-size:0.75rem;color:#94A3B8;font-weight:600;">{home_team} Menang</div>
+                                            <div style="font-size:0.72rem;color:#64748B;">Peluang pasar {fmt_id(mkt_h, 1)}%</div>
+                                        </div>
                                         <div style="font-size:1.1rem;font-weight:800;color:{preview_h_color};margin-top:2px;">{fmt_id(odd_h, 2)}</div>
-                                        <div style="font-size:0.72rem;color:#64748B;">Peluang pasar {fmt_id(mkt_h, 1)}%</div>
                                     </div>
-                                    <div style="background:#111827;border:1px solid #1E293B;border-radius:10px;padding:0.55rem 0.5rem;">
-                                        <div style="font-size:0.75rem;color:#94A3B8;font-weight:600;">Hasil Seri</div>
+                                    <div class="odds-item">
+                                        <div>
+                                            <div style="font-size:0.75rem;color:#94A3B8;font-weight:600;">Hasil Seri</div>
+                                            <div style="font-size:0.72rem;color:#64748B;">Peluang pasar {fmt_id(mkt_d, 1)}%</div>
+                                        </div>
                                         <div style="font-size:1.1rem;font-weight:800;color:#E2E8F0;margin-top:2px;">{fmt_id(odd_d, 2)}</div>
-                                        <div style="font-size:0.72rem;color:#64748B;">Peluang pasar {fmt_id(mkt_d, 1)}%</div>
                                     </div>
-                                    <div style="background:#111827;border:1px solid #1E293B;border-radius:10px;padding:0.55rem 0.5rem;">
-                                        <div style="font-size:0.75rem;color:#94A3B8;font-weight:600;">{away_team} Menang</div>
+                                    <div class="odds-item">
+                                        <div>
+                                            <div style="font-size:0.75rem;color:#94A3B8;font-weight:600;">{away_team} Menang</div>
+                                            <div style="font-size:0.72rem;color:#64748B;">Peluang pasar {fmt_id(mkt_a, 1)}%</div>
+                                        </div>
                                         <div style="font-size:1.1rem;font-weight:800;color:{preview_a_color};margin-top:2px;">{fmt_id(odd_a, 2)}</div>
-                                        <div style="font-size:0.72rem;color:#64748B;">Peluang pasar {fmt_id(mkt_a, 1)}%</div>
                                     </div>
                                 </div>
                             </div>
@@ -1385,9 +1731,7 @@ with st.container(border=True):
             if status_parts
             else f"Basis data: {snapshot_prefix} ({latest_date_label})"
         )
-        render_html(
-            f'<div style="text-align:right;font-size:0.78rem;color:#64748B;padding-top:0.35rem;">{status_label}</div>'
-        )
+        render_html(f'<div class="status-note">{status_label}</div>')
 
 
 # ---------------------------------------------------------------------------
@@ -1471,7 +1815,7 @@ render_html(
                 {team_badge_html(away_team, size=22)}
             </div>
         </div>
-        <div style="font-size:1.45rem;font-weight:800;color:#F8FAFC;letter-spacing:-0.02em;margin:0.55rem 0 0.9rem 0;">
+        <div class="pred-headline">
             {narrative['headline']}
         </div>
         <div style="display:flex;width:100%;height:12px;border-radius:9999px;overflow:hidden;background:#1E293B;">
@@ -1479,19 +1823,30 @@ render_html(
             <div style="width:{probs['D']*100:.2f}%;background:#64748B;transition:width 0.3s ease;"></div>
             <div style="width:{probs['A']*100:.2f}%;background:{away_color};transition:width 0.3s ease;"></div>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;
-                    margin-top:0.65rem;font-size:0.82rem;font-weight:700;">
-            <div style="display:inline-flex;align-items:center;gap:0.45rem;color:#E2E8F0;">
-                <span style="width:8px;height:8px;border-radius:9999px;background:{home_color};"></span>
-                {home_team} Menang &mdash; <span style="color:{home_color};">{pct_h}%</span>
+        <div class="prob-legend">
+            <div class="prob-legend-item">
+                <span class="prob-item-left">
+                    <span style="width:8px;height:8px;border-radius:9999px;background:{home_color};flex-shrink:0;"></span>
+                    <span>{home_team} Menang</span>
+                </span>
+                <span class="prob-dash">&mdash;</span>
+                <span style="color:{home_color};">{pct_h}%</span>
             </div>
-            <div style="display:inline-flex;align-items:center;gap:0.45rem;color:#E2E8F0;">
-                <span style="width:8px;height:8px;border-radius:9999px;background:#64748B;"></span>
-                Seri &mdash; <span style="color:#94A3B8;">{pct_d}%</span>
+            <div class="prob-legend-item">
+                <span class="prob-item-left">
+                    <span style="width:8px;height:8px;border-radius:9999px;background:#64748B;flex-shrink:0;"></span>
+                    <span>Seri</span>
+                </span>
+                <span class="prob-dash">&mdash;</span>
+                <span style="color:#94A3B8;">{pct_d}%</span>
             </div>
-            <div style="display:inline-flex;align-items:center;gap:0.45rem;color:#E2E8F0;">
-                <span style="width:8px;height:8px;border-radius:9999px;background:{away_color};"></span>
-                {away_team} Menang &mdash; <span style="color:{away_color};">{pct_a}%</span>
+            <div class="prob-legend-item">
+                <span class="prob-item-left">
+                    <span style="width:8px;height:8px;border-radius:9999px;background:{away_color};flex-shrink:0;"></span>
+                    <span>{away_team} Menang</span>
+                </span>
+                <span class="prob-dash">&mdash;</span>
+                <span style="color:{away_color};">{pct_a}%</span>
             </div>
         </div>
         <div class="kpi-grid">
@@ -1537,39 +1892,37 @@ h2h_away_bg = _tint_on_slate(away_color, 0.44)
 if h2h["total"] == 0:
     h2h_segments_html = (
         f'<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;'
-        f'font-size:0.78rem;font-weight:600;color:#64748B;">'
-        f'Belum pernah bertemu di Premier League ({seasons_range_label})</div>'
+        f'padding:0 0.5rem;text-align:center;font-size:0.74rem;font-weight:600;color:#64748B;line-height:1.2;">'
+        f'Belum pernah bertemu di EPL ({seasons_range_label})</div>'
     )
     h2h_stem_pct = 50.0
     h2h_footer_html = ""
 else:
     seg_parts: list[str] = []
     if h2h["home_wins"] > 0:
-        lbl_h = f"{h2h['pct_h']}%" if h2h["bar_w_h"] >= 6.0 else ""
+        lbl_h = f"{h2h['pct_h']}%" if h2h["bar_w_h"] >= 8.0 else ""
         seg_parts.append(
             f'<div class="h2h-seg" style="width:{h2h["bar_w_h"]:.2f}%;background:{h2h_home_bg};">{lbl_h}</div>'
         )
     if h2h["draws"] > 0:
-        lbl_d = f"{h2h['pct_d']}%" if h2h["bar_w_d"] >= 6.0 else ""
+        lbl_d = f"{h2h['pct_d']}%" if h2h["bar_w_d"] >= 8.0 else ""
         seg_parts.append(
             f'<div class="h2h-seg" style="width:{h2h["bar_w_d"]:.2f}%;background:{h2h_draw_bg};">{lbl_d}</div>'
         )
     if h2h["away_wins"] > 0:
-        lbl_a = f"{h2h['pct_a']}%" if h2h["bar_w_a"] >= 6.0 else ""
+        lbl_a = f"{h2h['pct_a']}%" if h2h["bar_w_a"] >= 8.0 else ""
         seg_parts.append(
             f'<div class="h2h-seg" style="width:{h2h["bar_w_a"]:.2f}%;background:{h2h_away_bg};">{lbl_a}</div>'
         )
     h2h_segments_html = "".join(seg_parts)
     h2h_stem_pct = (
-        min(78.0, max(22.0, h2h["bar_w_h"] + (h2h["bar_w_d"] / 2.0)))
+        min(74.0, max(26.0, h2h["bar_w_h"] + (h2h["bar_w_d"] / 2.0)))
         if h2h["draws"] > 0
         else 50.0
     )
     lm = h2h["last_match"]
     h2h_footer_html = (
-        f'<div style="margin-top:0.95rem;padding-top:0.75rem;border-top:1px solid #1E293B;'
-        f'display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;'
-        f'font-size:0.77rem;color:#94A3B8;">'
+        f'<div class="h2h-footer">'
         f'<span>Pertemuan terakhir ({fmt_date_id(lm["iso_date"])}): '
         f'<strong style="color:#E2E8F0;">{lm["home"]} {lm["hg"]} &ndash; {lm["ag"]} {lm["away"]}</strong></span>'
         f'<span>Agregat gol pertemuan: '
@@ -1592,18 +1945,25 @@ render_html(
             </span>
         </div>
         <div class="h2h-wrap">
-            <div class="h2h-team-col">
+            <div class="h2h-team-col h2h-home">
                 <div class="h2h-logo-box" style="border-color:{_hex_to_rgba(home_color, 0.42)};">
                     {team_badge_html(home_team, size=46)}
                 </div>
                 <div class="h2h-team-name">{home_team}</div>
                 <div class="h2h-team-pct">({h2h['pct_h']}%)</div>
             </div>
-            <div class="h2h-center-col">
-                <div class="h2h-total-head">
-                    <div class="h2h-total-num">{h2h['total']}</div>
-                    <div class="h2h-total-lbl">Pertemuan</div>
+            <div class="h2h-total-head">
+                <div class="h2h-total-num">{h2h['total']}</div>
+                <div class="h2h-total-lbl">Pertemuan</div>
+            </div>
+            <div class="h2h-team-col h2h-away">
+                <div class="h2h-logo-box" style="border-color:{_hex_to_rgba(away_color, 0.42)};">
+                    {team_badge_html(away_team, size=46)}
                 </div>
+                <div class="h2h-team-name">{away_team}</div>
+                <div class="h2h-team-pct">({h2h['pct_a']}%)</div>
+            </div>
+            <div class="h2h-bar-block">
                 <div class="h2h-bar-row">
                     <div class="h2h-conn left"></div>
                     <div class="h2h-bar-track">
@@ -1618,21 +1978,14 @@ render_html(
                     </div>
                     <div class="h2h-draw-callout" style="left:{h2h_stem_pct:.2f}%;">
                         <div class="h2h-draw-stem"></div>
-                        <div style="font-size:0.85rem;font-weight:700;color:#E2E8F0;white-space:nowrap;line-height:1.2;">
+                        <div style="font-size:0.84rem;font-weight:700;color:#E2E8F0;white-space:nowrap;line-height:1.2;">
                             {h2h['draws']} Seri
                         </div>
-                        <div style="font-size:0.81rem;font-weight:600;color:#94A3B8;margin-top:1px;">
+                        <div style="font-size:0.8rem;font-weight:600;color:#94A3B8;margin-top:1px;">
                             ({h2h['pct_d']}%)
                         </div>
                     </div>
                 </div>
-            </div>
-            <div class="h2h-team-col">
-                <div class="h2h-logo-box" style="border-color:{_hex_to_rgba(away_color, 0.42)};">
-                    {team_badge_html(away_team, size=46)}
-                </div>
-                <div class="h2h-team-name">{away_team}</div>
-                <div class="h2h-team-pct">({h2h['pct_a']}%)</div>
             </div>
         </div>
         {h2h_footer_html}
@@ -1692,10 +2045,12 @@ render_html(
         <div class="comp-row header-row">
             <div class="comp-left">
                 {team_badge_html(home_team, size=34)}
-                <span style="font-size:0.95rem;font-weight:800;color:#F8FAFC;">{home_team}</span>
-                <span style="background:{home_badge_bg};color:{home_color};font-size:0.7rem;font-weight:700;padding:0.18rem 0.55rem;border-radius:6px;">
-                    Tuan Rumah
-                </span>
+                <div class="comp-team-meta">
+                    <span class="comp-team-name">{home_team}</span>
+                    <span class="comp-role-pill" style="background:{home_badge_bg};color:{home_color};">
+                        Tuan Rumah
+                    </span>
+                </div>
             </div>
             <div class="comp-center">
                 <span style="font-size:0.72rem;font-weight:700;letter-spacing:0.06em;color:#64748B;text-transform:uppercase;">
@@ -1703,10 +2058,12 @@ render_html(
                 </span>
             </div>
             <div class="comp-right">
-                <span style="background:{away_badge_bg};color:{away_color};font-size:0.7rem;font-weight:700;padding:0.18rem 0.55rem;border-radius:6px;">
-                    Tim Tamu
-                </span>
-                <span style="font-size:0.95rem;font-weight:800;color:#F8FAFC;">{away_team}</span>
+                <div class="comp-team-meta right">
+                    <span class="comp-team-name">{away_team}</span>
+                    <span class="comp-role-pill" style="background:{away_badge_bg};color:{away_color};">
+                        Tim Tamu
+                    </span>
+                </div>
                 {team_badge_html(away_team, size=34)}
             </div>
         </div>
@@ -1759,7 +2116,7 @@ render_html(
             </div>
         </div>
         <div class="comp-row">
-            <div class="comp-left">
+            <div class="comp-left strength-side">
                 <span class="comp-val" style="color:{home_color};">{round(str_h)} / 100</span>
                 <div class="strength-bar-wrap">
                     <div style="width:{str_h:.1f}%;height:100%;background:{home_color};border-radius:9999px;"></div>
@@ -1769,7 +2126,7 @@ render_html(
                 <div class="comp-metric-title">Tingkat Kekuatan Tim</div>
                 <div class="comp-metric-sub">Skor kekuatan dari data terakhir klub di EPL (skala 100)</div>
             </div>
-            <div class="comp-right">
+            <div class="comp-right strength-side">
                 <div class="strength-bar-wrap" style="display:flex;justify-content:flex-end;">
                     <div style="width:{str_a:.1f}%;height:100%;background:{away_color};border-radius:9999px;"></div>
                 </div>
