@@ -1,9 +1,9 @@
 """
-EPL Dual-Mode Poisson — Modul Inferensi untuk Aplikasi Web
-==========================================================
+EPL Poisson — Modul Inferensi untuk Aplikasi Web
+================================================
+Disinkronkan dengan `682024076_1_DS.ipynb` (Poisson [Grid-Tuned] Feat C, 24 fitur, alpha=0.25).
 Memuat artefak hasil ekspor (`artifacts/*.joblib` & `artifacts/teams_state.json`)
-dan menyediakan fungsi `predict_match(home_team, away_team, odds=None, overrides=None)`
-dengan output lengkap untuk kebutuhan UI web.
+dan menyediakan fungsi `predict_match(home_team, away_team, odds=None, overrides=None)`.
 """
 
 from __future__ import annotations
@@ -30,8 +30,9 @@ CLASSES = ["H", "D", "A"]
 
 
 @lru_cache(maxsize=4)
-def _load_artifacts(artifacts_dir: str, mtime_key: float = 0.0) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
-    """Memuat model .joblib dan snapshot tim dengan caching di memori."""
+def _load_artifacts(
+    artifacts_dir: str, mtime_key: float = 0.0
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     art_path = Path(artifacts_dir)
     bundle_no_odds = joblib.load(art_path / "poisson_no_odds.joblib")
     bundle_with_odds = joblib.load(art_path / "poisson_with_odds.joblib")
@@ -40,12 +41,10 @@ def _load_artifacts(artifacts_dir: str, mtime_key: float = 0.0) -> tuple[dict[st
     return bundle_no_odds, bundle_with_odds, teams_state
 
 
-def _parse_and_normalize_odds(odds: dict[str, float] | list[float] | tuple[float, float, float]) -> tuple[float, float, float]:
-    """
-    Konversi odds desimal (H, D, A) menjadi implied probabilities dengan overround removal.
-    Mendukung dict {'H': ..., 'D': ..., 'A': ...} (atau lowercase / 'home','draw','away')
-    maupun tuple/list (odds_h, odds_d, odds_a).
-    """
+def _parse_and_normalize_odds(
+    odds: dict[str, float] | list[float] | tuple[float, float, float]
+) -> tuple[float, float, float]:
+    """Konversi odds desimal (H, D, A) menjadi probabilitas ter-normalisasi (jumlah = 1)."""
     if isinstance(odds, (list, tuple)):
         if len(odds) != 3:
             raise ValueError("Format list/tuple odds harus berisi tepat 3 angka: (H, D, A).")
@@ -71,12 +70,6 @@ def _apply_overrides(
     away_state: dict[str, Any],
     overrides: dict[str, Any] | None,
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, float]]:
-    """
-    Menerapkan penyesuaian kondisi tim opsional dari UI web.
-    Mendukung:
-      - nested: {"home": {"elo": 1800, "roll5_pts": 2.4}, "away": {"roll5_gf": 1.8}}
-      - flat feature override: {"Home_Roll5_Pts": 2.4, "EloDiff": 50.0}
-    """
     h = dict(home_state)
     a = dict(away_state)
     flat_feature_overrides: dict[str, float] = {}
@@ -85,11 +78,23 @@ def _apply_overrides(
         return h, a, flat_feature_overrides
 
     if "home" in overrides and isinstance(overrides["home"], dict):
+        # Jika SOT diubah melalui slider sementara total shots tidak ikut diubah, sesuaikan proporsional
+        orig_sot_h = float(h.get("roll5_sot", 4.0))
+        orig_shots_h = float(h.get("roll5_shots", max(orig_sot_h * 2.8, 10.0)))
         for k, v in overrides["home"].items():
             h[k] = float(v) if k != "last5_results" else v
+        if "roll5_sot" in overrides["home"] and "roll5_shots" not in overrides["home"]:
+            delta_sot = float(h["roll5_sot"]) - orig_sot_h
+            h["roll5_shots"] = max(float(h["roll5_sot"]), orig_shots_h + delta_sot * 2.2)
+
     if "away" in overrides and isinstance(overrides["away"], dict):
+        orig_sot_a = float(a.get("roll5_sot", 4.0))
+        orig_shots_a = float(a.get("roll5_shots", max(orig_sot_a * 2.8, 10.0)))
         for k, v in overrides["away"].items():
             a[k] = float(v) if k != "last5_results" else v
+        if "roll5_sot" in overrides["away"] and "roll5_shots" not in overrides["away"]:
+            delta_sot = float(a["roll5_sot"]) - orig_sot_a
+            a["roll5_shots"] = max(float(a["roll5_sot"]), orig_shots_a + delta_sot * 2.2)
 
     for k, v in overrides.items():
         if k not in ("home", "away") and isinstance(v, (int, float)):
@@ -107,19 +112,8 @@ def predict_match(
     max_goals: int = 10,
 ) -> dict[str, Any]:
     """
-    Memprediksi hasil pertandingan EPL menggunakan model Dual Poisson produksi.
-
-    Args:
-        home_team     : Nama tim tuan rumah (mis. "Arsenal")
-        away_team     : Nama tim tamu (mis. "Liverpool")
-        odds          : Opsional odds desimal Bet365, mis. {"H": 2.10, "D": 3.50, "A": 3.40}.
-                        Jika None, otomatis menggunakan Model Default (9 fitur).
-        overrides     : Opsional penyesuaian kondisi tim/fitur dari panel UI.
-        artifacts_dir : Lokasi folder artefak hasil `train_and_export.py`.
-        max_goals     : Batas maksimum gol pada matriks probabilitas Poisson (default 10 -> 0..10).
-
-    Returns:
-        Dictionary terstruktur siap kirim ke frontend/API.
+    Memprediksi hasil pertandingan EPL menggunakan model Poisson [Grid-Tuned] (Feat C, 24 fitur)
+    sesuai Cell 62 notebook `682024076_1_DS.ipynb`.
     """
     if home_team == away_team:
         raise ValueError("Tim tuan rumah dan tim tamu tidak boleh sama.")
@@ -137,77 +131,119 @@ def predict_match(
         teams_state[home_team], teams_state[away_team], overrides
     )
 
+    elo_h = float(h_state["elo"])
+    elo_a = float(a_state["elo"])
+    h_pts, a_pts = float(h_state["roll5_pts"]), float(a_state["roll5_pts"])
+    h_gf, a_gf = float(h_state["roll5_gf"]), float(a_state["roll5_gf"])
+    h_ga, a_ga = float(h_state["roll5_ga"]), float(a_state["roll5_ga"])
+    h_shots = float(h_state.get("roll5_shots", float(h_state["roll5_sot"]) * 2.8))
+    a_shots = float(a_state.get("roll5_shots", float(a_state["roll5_sot"]) * 2.8))
+    h_sot, a_sot = float(h_state["roll5_sot"]), float(a_state["roll5_sot"])
+
+    # Susun 24 fitur FEATS_C identik dengan Cell 62 notebook
     feature_map: dict[str, float] = {
-        "Home_Roll5_Pts": float(h_state["roll5_pts"]),
-        "Away_Roll5_Pts": float(a_state["roll5_pts"]),
-        "Home_Roll5_GF": float(h_state["roll5_gf"]),
-        "Away_Roll5_GF": float(a_state["roll5_gf"]),
-        "Home_Roll5_GA": float(h_state["roll5_ga"]),
-        "Away_Roll5_GA": float(a_state["roll5_ga"]),
-        "Home_Roll5_SOT": float(h_state["roll5_sot"]),
-        "Away_Roll5_SOT": float(a_state["roll5_sot"]),
-        "EloDiff": float(h_state["elo"]) - float(a_state["elo"]),
+        "elo_home": elo_h,
+        "elo_away": elo_a,
+        "elo_diff": elo_h - elo_a,
+        "home_r5_pts": h_pts,
+        "away_r5_pts": a_pts,
+        "diff_r5_pts": h_pts - a_pts,
+        "home_r5_gf": h_gf,
+        "away_r5_gf": a_gf,
+        "diff_r5_gf": h_gf - a_gf,
+        "home_r5_ga": h_ga,
+        "away_r5_ga": a_ga,
+        "diff_r5_ga": h_ga - a_ga,
+        "home_r5_shots": h_shots,
+        "away_r5_shots": a_shots,
+        "diff_r5_shots": h_shots - a_shots,
+        "home_r5_sot": h_sot,
+        "away_r5_sot": a_sot,
+        "diff_r5_sot": h_sot - a_sot,
+        "home_rest_days": 7.0,
+        "away_rest_days": 7.0,
+        "diff_rest_days": 0.0,
     }
 
     if odds is not None:
         p_oh, p_od, p_oa = _parse_and_normalize_odds(odds)
-        feature_map["Prob_Odds_H"] = p_oh
-        feature_map["Prob_Odds_D"] = p_od
-        feature_map["Prob_Odds_A"] = p_oa
+        feature_map["p_h"] = p_oh
+        feature_map["p_d"] = p_od
+        feature_map["p_a"] = p_oa
         bundle = bundle_with_odds
+        mode_out = "with_odds"
     else:
+        feature_map["p_h"] = np.nan
+        feature_map["p_d"] = np.nan
+        feature_map["p_a"] = np.nan
         bundle = bundle_no_odds
+        mode_out = "no_odds"
 
-    # Terapkan override level fitur jika diberikan
     for feat_name, feat_val in flat_overrides.items():
         if feat_name in feature_map:
             feature_map[feat_name] = feat_val
 
     features_order: list[str] = bundle["features"]
     X_vec = np.array([[feature_map[f] for f in features_order]], dtype=float)
-    X_scaled = bundle["scaler"].transform(X_vec)
+    if "imputer" in bundle:
+        X_clean = bundle["imputer"].transform(X_vec)
+    else:
+        X_clean = X_vec
+    X_scaled = bundle["scaler"].transform(X_clean)
 
     lam_h = max(float(bundle["poisson_h"].predict(X_scaled)[0]), 1e-6)
     lam_a = max(float(bundle["poisson_a"].predict(X_scaled)[0]), 1e-6)
 
-    # Matriks probabilitas skor Poisson 0..max_goals (dinormalisasi agar total = 1.0)
     goals = np.arange(max_goals + 1)
     p_h_vec = poisson.pmf(goals, lam_h)
     p_a_vec = poisson.pmf(goals, lam_a)
     score_mat = np.outer(p_h_vec, p_a_vec)
-    score_mat = score_mat / float(score_mat.sum())
+    mat_sum = float(score_mat.sum())
+    if mat_sum > 0:
+        score_mat = score_mat / mat_sum
+    else:
+        score_mat = np.zeros_like(score_mat)
+        if lam_h > lam_a:
+            score_mat[-1, 0] = 1.0
+        elif lam_a > lam_h:
+            score_mat[0, -1] = 1.0
+        else:
+            score_mat[0, 0] = 1.0
 
-    # Probabilitas 1X2 dalam urutan konsisten H, D, A
     prob_h = float(np.tril(score_mat, k=-1).sum())
     prob_d = float(np.trace(score_mat))
     prob_a = float(np.triu(score_mat, k=1).sum())
-    # Normalisasi numerik agar sum persis 1.0
     total_1x2 = prob_h + prob_d + prob_a
     prob_h, prob_d, prob_a = prob_h / total_1x2, prob_d / total_1x2, prob_a / total_1x2
 
     probs_dict = {"H": prob_h, "D": prob_d, "A": prob_a}
     predicted_outcome = max(CLASSES, key=lambda c: probs_dict[c])
 
-    # Top 3 perkiraan skor paling mungkin
-    flat_idx = np.argsort(score_mat.ravel())[::-1][:3]
+    # Top 3 skor (upto 6 gol per tim sesuai Cell 34 notebook)
+    upto = min(6, max_goals + 1)
+    sub_joint = np.outer(poisson.pmf(goals[:upto], lam_h), poisson.pmf(goals[:upto], lam_a))
+    flat_idx = np.argsort(-sub_joint, axis=None)[:3]
     top_scores = []
     for idx in flat_idx:
-        r, c = divmod(int(idx), max_goals + 1)
+        r, c = np.unravel_index(int(idx), sub_joint.shape)
         top_scores.append({
-            "score": f"{r}-{c}",
+            "score": f"{int(r)}-{int(c)}",
             "home_goals": int(r),
             "away_goals": int(c),
-            "prob": round(float(score_mat[r, c]), 4),
+            "prob": round(float(sub_joint[r, c]), 4),
         })
 
-    # Over 2.5 Goals (r + c >= 3) & BTTS (r >= 1 dan c >= 1)
     r_grid, c_grid = np.meshgrid(goals, goals, indexing="ij")
     over_2_5_prob = float(score_mat[(r_grid + c_grid) >= 3].sum())
     btts_prob = float(score_mat[(r_grid >= 1) & (c_grid >= 1)].sum())
 
+    used_features_clean = {
+        f: round(float(X_clean[0, i]), 4) for i, f in enumerate(features_order)
+    }
+
     return {
         "match": {"home_team": home_team, "away_team": away_team},
-        "mode": bundle["mode"],
+        "mode": mode_out,
         "classes": CLASSES,
         "probabilities": {
             "H": round(prob_h, 6),
@@ -228,51 +264,36 @@ def predict_match(
                 "team": home_team,
                 "active_current": bool(h_state.get("active_current", h_state.get("active_2425", True))),
                 "active_2425": bool(h_state.get("active_current", h_state.get("active_2425", True))),
-                "elo": round(float(h_state["elo"]), 2),
+                "elo": round(elo_h, 2),
                 "strength_score": float(h_state["strength_score"]),
-                "roll5_pts": round(float(h_state["roll5_pts"]), 4),
-                "roll5_gf": round(float(h_state["roll5_gf"]), 4),
-                "roll5_ga": round(float(h_state["roll5_ga"]), 4),
-                "roll5_sot": round(float(h_state["roll5_sot"]), 4),
+                "roll5_pts": round(h_pts, 4),
+                "roll5_gf": round(h_gf, 4),
+                "roll5_ga": round(h_ga, 4),
+                "roll5_shots": round(h_shots, 4),
+                "roll5_sot": round(h_sot, 4),
                 "last5_results": list(h_state["last5_results"]),
             },
             "away": {
                 "team": away_team,
                 "active_current": bool(a_state.get("active_current", a_state.get("active_2425", True))),
                 "active_2425": bool(a_state.get("active_current", a_state.get("active_2425", True))),
-                "elo": round(float(a_state["elo"]), 2),
+                "elo": round(elo_a, 2),
                 "strength_score": float(a_state["strength_score"]),
-                "roll5_pts": round(float(a_state["roll5_pts"]), 4),
-                "roll5_gf": round(float(a_state["roll5_gf"]), 4),
-                "roll5_ga": round(float(a_state["roll5_ga"]), 4),
-                "roll5_sot": round(float(a_state["roll5_sot"]), 4),
+                "roll5_pts": round(a_pts, 4),
+                "roll5_gf": round(a_gf, 4),
+                "roll5_ga": round(a_ga, 4),
+                "roll5_shots": round(a_shots, 4),
+                "roll5_sot": round(a_sot, 4),
                 "last5_results": list(a_state["last5_results"]),
             },
         },
-        "used_features": {f: round(feature_map[f], 4) for f in features_order},
+        "used_features": used_features_clean,
     }
 
 
 if __name__ == "__main__":
-    print("=" * 72)
-    print("VERIFIKASI INFERENSI: Arsenal vs Liverpool")
-    print("=" * 72)
-
-    # Skenario 1: Tanpa Odds (Model Default 9 fitur)
-    res_no_odds = predict_match("Arsenal", "Liverpool")
-    sum_no = res_no_odds["probabilities_raw_sum"]
-    assert abs(sum_no - 1.0) < 1e-9, f"Total probabilitas tanpa odds != 1.0: {sum_no}"
-
-    print("\n[Skenario 1] Tanpa Odds (Default 9 Fitur):")
-    print(json.dumps(res_no_odds, indent=2, ensure_ascii=False))
-
-    # Skenario 2: Dengan Odds (Model Opsional 12 fitur)
-    sample_odds = {"H": 2.30, "D": 3.40, "A": 3.10}
-    res_with_odds = predict_match("Arsenal", "Liverpool", odds=sample_odds)
-    sum_wo = res_with_odds["probabilities_raw_sum"]
-    assert abs(sum_wo - 1.0) < 1e-9, f"Total probabilitas dengan odds != 1.0: {sum_wo}"
-
-    print(f"\n[Skenario 2] Dengan Odds {sample_odds} (Opsional 12 Fitur):")
-    print(json.dumps(res_with_odds, indent=2, ensure_ascii=False))
-
-    print("\n[OK] Kedua skenario lulus verifikasi (H + D + A == 1.0).")
+    for ht, at in [("Arsenal", "Chelsea"), ("Liverpool", "Man City"), ("Man United", "Tottenham")]:
+        res = predict_match(ht, at)
+        p = res["probabilities"]
+        xg = res["expected_goals"]
+        print(f"{ht} vs {at}: H={p['H']:.1%}, D={p['D']:.1%}, A={p['A']:.1%} | lam={xg['lambda_home']:.2f}-{xg['lambda_away']:.2f}")

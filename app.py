@@ -389,7 +389,7 @@ def get_match_odds_info(
     a_info = teams_state[away_team]
     elo_h = float(h_info["elo"])
     elo_a = float(a_info["elo"])
-    exp_h = 1.0 / (1.0 + 10.0 ** ((elo_a - (elo_h + 100.0)) / 400.0))
+    exp_h = 1.0 / (1.0 + 10.0 ** ((elo_a - (elo_h + 50.0)) / 400.0))
     p_d = max(0.14, min(0.28, 0.28 * ((4.0 * exp_h * (1.0 - exp_h)) ** 0.5)))
     p_h = (1.0 - p_d) * exp_h
     p_a = (1.0 - p_d) * (1.0 - exp_h)
@@ -1479,7 +1479,7 @@ with st.container(border=True):
                 use_odds = st.toggle(
                     "Sertakan data peluang pasar dalam perhitungan prediksi",
                     value=False,
-                    help=f"Mengaktifkan Model 12 Fitur menggunakan data Bet365 Musim {latest_season_label} (atau estimasi kekuatan Musim {latest_season_label} jika belum bertemu musim ini).",
+                    help=f"Mengisi fitur peluang pasar Bet365 Musim {latest_season_label} pada Model Poisson (24 Fitur) (atau estimasi kekuatan Musim {latest_season_label} jika belum bertemu musim ini).",
                 )
                 if use_odds:
                     odds_info = get_match_odds_info(
