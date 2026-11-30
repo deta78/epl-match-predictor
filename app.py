@@ -1539,6 +1539,10 @@ with st.container(border=True):
                         source_note = "Mode simulasi manual aktif (angka disesuaikan pengguna)"
                         pill_style = "color:#FDE68A;background:rgba(245,158,11,0.14);border:1px solid rgba(251,191,36,0.32);"
 
+                    if odd_h is None or odd_d is None or odd_a is None or min(odd_h, odd_d, odd_a) <= 1.0:
+                        st.warning("Input peluang pasar (odds) tidak boleh kosong dan harus berupa angka lebih besar dari 1,00.")
+                        st.stop()
+
                     odds_input = {"H": odd_h, "D": odd_d, "A": odd_a}
                     inv_sum = (1 / odd_h) + (1 / odd_d) + (1 / odd_a)
                     mkt_h = (1 / odd_h) / inv_sum * 100
