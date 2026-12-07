@@ -14,6 +14,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import altair as alt
+import pandas as pd
 import streamlit as st
 
 from predict import predict_match
@@ -33,6 +35,7 @@ BASE_DIR = Path(__file__).resolve().parent
 TEAMS_STATE_PATH = BASE_DIR / "artifacts" / "teams_state.json"
 MATCHUP_ODDS_PATH = BASE_DIR / "artifacts" / "matchup_odds.json"
 MODEL_PARAMS_PATH = BASE_DIR / "artifacts" / "model_params.json"
+ANALYTICS_SUMMARY_PATH = BASE_DIR / "artifacts" / "analytics_summary.json"
 DATASET_CSV_PATH = BASE_DIR / "EPL_2018_2027_under_1mb.csv"
 LOGOS_DIR = BASE_DIR / "assets" / "logos"
 
@@ -215,6 +218,12 @@ def load_matchup_odds() -> dict[str, dict[str, Any]]:
 def load_model_params() -> dict[str, Any]:
     if MODEL_PARAMS_PATH.exists():
         return _load_json_cached(str(MODEL_PARAMS_PATH), MODEL_PARAMS_PATH.stat().st_mtime)
+    return {}
+
+
+def load_analytics_summary() -> dict[str, Any]:
+    if ANALYTICS_SUMMARY_PATH.exists():
+        return _load_json_cached(str(ANALYTICS_SUMMARY_PATH), ANALYTICS_SUMMARY_PATH.stat().st_mtime)
     return {}
 
 
@@ -475,7 +484,6 @@ def build_narrative(
     home = res["match"]["home_team"]
     away = res["match"]["away_team"]
     p_h = res["probabilities"]["H"]
-    p_d = res["probabilities"]["D"]
     p_a = res["probabilities"]["A"]
     lam_h = res["expected_goals"]["lambda_home"]
     lam_a = res["expected_goals"]["lambda_away"]
@@ -490,11 +498,11 @@ def build_narrative(
     a_wins = ac["last5_results"].count("M")
     margin = p_h - p_a
 
-    if p_h >= p_a and p_h >= p_d and margin >= 0.06:
+    if margin >= 0.10:
         badge_text = "Tuan Rumah Lebih Diunggulkan"
         badge_bg, badge_fg, badge_dot = _hex_to_rgba(home_color, 0.18), home_color, home_color
         headline = f"{home} Lebih Diunggulkan Menang"
-    elif p_a > p_h and p_a >= p_d and (-margin) >= 0.06:
+    elif (-margin) >= 0.10:
         badge_text = "Tim Tamu Lebih Diunggulkan"
         badge_bg, badge_fg, badge_dot = _hex_to_rgba(away_color, 0.18), away_color, away_color
         headline = f"{away} Lebih Diunggulkan Menang"
@@ -507,15 +515,15 @@ def build_narrative(
             else f"Laga Ketat, {away} Sedikit Lebih Berpeluang"
         )
 
-    if margin >= 0.06:
+    if margin >= 0.10:
         fav_sentence = (
-            f"{home} lebih dijagokan karena bermain di kandang sendiri"
+            f"{home} lebih dijagokan menang (bersyarat tidak seri) karena bermain di kandang sendiri"
             + (" dengan rating kekuatan tim yang lebih tinggi" if elo_diff > 25 else " meski kekuatan kedua tim relatif berimbang")
             + (" dan tren 5 laga terakhir yang lebih stabil." if hc["roll5_pts"] >= ac["roll5_pts"] else ".")
         )
-    elif margin <= -0.06:
+    elif margin <= -0.10:
         fav_sentence = (
-            f"{away} tetap lebih diunggulkan meski bermain tandang karena kualitas kekuatan tim"
+            f"{away} tetap lebih diunggulkan menang meski bermain tandang karena kualitas kekuatan tim"
             + (" dan performa 5 laga terakhirnya lebih meyakinkan." if ac["roll5_pts"] > hc["roll5_pts"] else " yang unggul atas tuan rumah.")
         )
     else:
@@ -805,9 +813,114 @@ render_html(
 
     .kpi-grid {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 1rem;
-        margin-top: 1.25rem;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.9rem;
+        margin-top: 1.15rem;
+    }
+    .kb-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.85rem;
+        margin: 0.85rem 0 1.1rem 0;
+    }
+    .kb-kpi-card {
+        background: #1E293B;
+        border: 1px solid #334155;
+        border-radius: 12px;
+        padding: 0.95rem 1.05rem;
+    }
+    .kb-kpi-lbl {
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #94A3B8;
+    }
+    .kb-kpi-val {
+        font-size: 1.35rem;
+        font-weight: 800;
+        color: #F8FAFC;
+        margin-top: 0.25rem;
+        letter-spacing: -0.02em;
+    }
+    .kb-kpi-sub {
+        font-size: 0.74rem;
+        color: #94A3B8;
+        margin-top: 0.22rem;
+        line-height: 1.35;
+    }
+    .tier-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.85rem;
+        margin: 0.5rem 0 1rem 0;
+    }
+    .tier-card {
+        background: #0F172A;
+        border: 1px solid #1E293B;
+        border-radius: 12px;
+        padding: 0.9rem 1rem;
+    }
+    .insight-box {
+        background: rgba(124, 58, 237, 0.10);
+        border: 1px solid rgba(139, 92, 246, 0.30);
+        border-left: 4px solid #8B5CF6;
+        border-radius: 10px;
+        padding: 0.85rem 1.05rem;
+        margin-top: 0.75rem;
+        font-size: 0.83rem;
+        color: #E2E8F0;
+        line-height: 1.55;
+    }
+    .section-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.73rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #A78BFA;
+        margin-bottom: 0.2rem;
+    }
+    .section-heading {
+        font-size: 1.2rem;
+        font-weight: 800;
+        color: #F8FAFC;
+        letter-spacing: -0.015em;
+        margin-bottom: 0.2rem;
+    }
+    .score-chip-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin-top: 0.45rem;
+    }
+    .score-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.32rem;
+        background: #111827;
+        border: 1px solid #334155;
+        border-radius: 8px;
+        padding: 0.26rem 0.55rem;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #F8FAFC;
+    }
+    .cond-note {
+        margin-top: 0.7rem;
+        font-size: 0.76rem;
+        color: #94A3B8;
+        background: rgba(15, 23, 42, 0.65);
+        border: 1px solid #1E293B;
+        border-radius: 8px;
+        padding: 0.45rem 0.75rem;
+    }
+    @media (max-width: 900px) {
+        .kb-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .tier-grid { grid-template-columns: 1fr; }
+        .kpi-grid { grid-template-columns: 1fr; }
     }
     .kpi-box {
         border-radius: 12px;
@@ -1332,8 +1445,12 @@ render_html(
 teams_state = load_teams_state()
 matchup_odds = load_matchup_odds()
 model_params = load_model_params()
+analytics_summary = load_analytics_summary()
 h2h_index = load_h2h_index()
 ds_summary = model_params.get("dataset_summary", {})
+team_cluster_map = {
+    t["team"]: t for t in analytics_summary.get("clustering", {}).get("teams", [])
+}
 
 active_teams = sorted(
     [t for t, info in teams_state.items() if info.get("active_current", info.get("active_2425"))]
@@ -1377,18 +1494,354 @@ render_html(
     <div class="page-header">
         <div>
             <div class="page-title">
-                Prediksi Pertandingan Liga Inggris
+                Analitik &amp; Prediksi Liga Primer Inggris
             </div>
             <div class="page-subtitle">
-                Analisis peluang menang, potensi gol, dan perbandingan performa berbasis data Premier League.
+                Knowledge base performa klub 5 musim terakhir dan prediksi biner (Menang Kandang vs Menang Tandang) berbasis Model Dual Poisson.
             </div>
         </div>
         <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+            <div class="snapshot-pill" style="background:rgba(16,185,129,0.14);color:#6EE7B7;border-color:rgba(16,185,129,0.32);">
+                <span style="width:7px;height:7px;border-radius:9999px;background:#10B981;display:inline-block;flex-shrink:0;"></span>
+                <span>Model 2 Kelas: H vs A (Tanpa Seri)</span>
+            </div>
             <div class="snapshot-pill">
                 <span style="width:7px;height:7px;border-radius:9999px;background:#A78BFA;display:inline-block;flex-shrink:0;"></span>
                 <span>Snapshot Data: {snapshot_prefix} ({latest_date_label})</span>
             </div>
         </div>
+    </div>
+    """
+)
+
+
+# ---------------------------------------------------------------------------
+# BAGIAN 1: Knowledge Base — Data Analytics & Business Insight (5 Musim)
+# ---------------------------------------------------------------------------
+if analytics_summary:
+    kpi5 = analytics_summary["kpi_5y"]
+    cl_data = analytics_summary["clustering"]
+    up_cmp = analytics_summary["model_upgrade_comparison"]
+    v3 = up_cmp["v3_class"]
+    v2 = up_cmp["v2_binary"]
+
+    with st.container(border=True):
+        render_html(
+            f"""
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.6rem;">
+                <div>
+                    <div class="section-kicker">KNOWLEDGE BASE &amp; DATA STORYTELLING</div>
+                    <div class="section-heading">Peta Kekuatan &amp; Analitik Liga Inggris ({analytics_summary['window_label']})</div>
+                    <div style="font-size:0.83rem;color:#94A3B8;">
+                        Ringkasan pola gol, segmentasi klaster klub, dan performa 5 musim penuh terakhir sebelum masuk ke simulasi prediksi laga.
+                    </div>
+                </div>
+                <span style="font-size:0.74rem;font-weight:700;color:#CBD5E1;background:#1E293B;border:1px solid #334155;padding:0.28rem 0.7rem;border-radius:9999px;">
+                    {f"{kpi5['total_matches']:,}".replace(",", ".")} Laga &middot; {kpi5['n_teams_5y']} Klub
+                </span>
+            </div>
+            <div class="kb-kpi-grid">
+                <div class="kb-kpi-card">
+                    <div class="kb-kpi-lbl">Rata-rata Gol / Laga</div>
+                    <div class="kb-kpi-val" style="color:#34D399;">{fmt_id(kpi5['avg_total_goals'], 2)} Gol</div>
+                    <div class="kb-kpi-sub">Kandang <strong>{fmt_id(kpi5['avg_home_goals'], 2)}</strong> vs Tandang <strong>{fmt_id(kpi5['avg_away_goals'], 2)}</strong> &middot; Over 2,5: {fmt_id(kpi5['over_2_5_pct'], 1)}%</div>
+                </div>
+                <div class="kb-kpi-card">
+                    <div class="kb-kpi-lbl">Keunggulan Kandang (Non-Seri)</div>
+                    <div class="kb-kpi-val" style="color:#60A5FA;">{fmt_id(kpi5['home_win_pct_binary'], 1)}% H vs {fmt_id(kpi5['away_win_pct_binary'], 1)}% A</div>
+                    <div class="kb-kpi-sub">Dari {f"{kpi5['non_draw_matches']:,}".replace(",", ".")} laga penentu ({fmt_id(kpi5['draw_pct'], 1)}% laga seri historis disisihkan)</div>
+                </div>
+                <div class="kb-kpi-card">
+                    <div class="kb-kpi-lbl">Clustering Tim (K-Means k=3)</div>
+                    <div class="kb-kpi-val" style="color:#FBBF24;">3 Tier Kekuatan</div>
+                    <div class="kb-kpi-sub">Silhouette <strong>{fmt_id(cl_data['silhouette_score'], 2)}</strong> &middot; Davies-Bouldin <strong>{fmt_id(cl_data['davies_bouldin_score'], 2)}</strong></div>
+                </div>
+                <div class="kb-kpi-card">
+                    <div class="kb-kpi-lbl">Dampak Model Biner (Uji 26/27)</div>
+                    <div class="kb-kpi-val" style="color:#C4B5FD;">Akurasi {fmt_id(v2['accuracy'], 1)}%</div>
+                    <div class="kb-kpi-sub">Macro F1 <strong>{fmt_id(v2['macro_f1'], 2)}</strong> (naik dari {fmt_id(v3['macro_f1'], 2)}) &middot; Log Loss {fmt_id(v2['log_loss'], 3)}</div>
+                </div>
+            </div>
+            """
+        )
+
+        tab_cl, tab_trend, tab_perf = st.tabs([
+            "Clustering Tim (5 Musim)",
+            "Tren Gol & Keunggulan Kandang",
+            "Performa Tim & Evaluasi Model",
+        ])
+
+        with tab_cl:
+            tier_cards_html = []
+            for prof in cl_data["profiles"]:
+                samples = ", ".join(prof["sample_teams"])
+                tier_cards_html.append(
+                    f"""
+                    <div class="tier-card" style="border-top:3px solid {prof['cluster_color']};">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+                            <span style="font-size:0.8rem;font-weight:800;color:{prof['cluster_color']};">{prof['cluster_label']}</span>
+                            <span style="font-size:0.72rem;font-weight:700;color:#CBD5E1;background:#1E293B;padding:0.12rem 0.5rem;border-radius:9999px;">{prof['n_teams']} Klub</span>
+                        </div>
+                        <div style="font-size:0.78rem;color:#E2E8F0;margin-top:0.45rem;line-height:1.5;">
+                            Poin: <strong>{fmt_id(prof['avg_pts'], 2)}</strong>/laga &middot;
+                            Gol: <strong>{fmt_id(prof['avg_gf'], 2)}</strong> &middot;
+                            Kebobolan: <strong>{fmt_id(prof['avg_ga'], 2)}</strong> &middot;
+                            Menang: <strong>{fmt_id(prof['avg_win_rate'], 1)}%</strong>
+                        </div>
+                        <div style="font-size:0.74rem;color:#94A3B8;margin-top:0.35rem;">
+                            Contoh: {samples}
+                        </div>
+                    </div>
+                    """
+                )
+            render_html(f'<div class="tier-grid">{"".join(tier_cards_html)}</div>')
+
+            df_cl = pd.DataFrame(cl_data["teams"])
+            tier_domain = [p["cluster_label"] for p in cl_data["profiles"]]
+            tier_colors = [p["cluster_color"] for p in cl_data["profiles"]]
+
+            scatter = (
+                alt.Chart(df_cl)
+                .mark_circle(opacity=0.9, stroke="#0F172A", strokeWidth=1.2)
+                .encode(
+                    x=alt.X(
+                        "gf_per_game:Q",
+                        title="Rata-rata Cetak Gol / Laga (Serangan → Lebih Tajam)",
+                        scale=alt.Scale(zero=False, padding=12),
+                    ),
+                    y=alt.Y(
+                        "ga_per_game:Q",
+                        title="Rata-rata Kebobolan / Laga (Pertahanan ↑ Lebih Rapat)",
+                        scale=alt.Scale(zero=False, reverse=True, padding=12),
+                    ),
+                    size=alt.Size("win_rate:Q", title="Win Rate (%)", scale=alt.Scale(range=[90, 420]), legend=None),
+                    color=alt.Color(
+                        "cluster_label:N",
+                        title="Klaster Tim",
+                        scale=alt.Scale(domain=tier_domain, range=tier_colors),
+                        legend=alt.Legend(orient="top", title=None, labelColor="#CBD5E1", labelLimit=260),
+                    ),
+                    tooltip=[
+                        alt.Tooltip("team:N", title="Klub"),
+                        alt.Tooltip("cluster_label:N", title="Klaster"),
+                        alt.Tooltip("seasons_played:Q", title="Musim Tampil"),
+                        alt.Tooltip("pts_per_game:Q", title="Poin/Laga", format=".2f"),
+                        alt.Tooltip("gf_per_game:Q", title="Gol/Laga", format=".2f"),
+                        alt.Tooltip("ga_per_game:Q", title="Kebobolan/Laga", format=".2f"),
+                        alt.Tooltip("win_rate:Q", title="Win Rate (%)", format=".1f"),
+                        alt.Tooltip("elo_latest:Q", title="Elo Terkini", format=".1f"),
+                    ],
+                )
+            )
+            labels = (
+                alt.Chart(df_cl)
+                .mark_text(align="left", dx=9, dy=-4, fontSize=11, fontWeight="bold")
+                .encode(
+                    x="gf_per_game:Q",
+                    y="ga_per_game:Q",
+                    text="team:N",
+                    color=alt.Color("cluster_label:N", scale=alt.Scale(domain=tier_domain, range=tier_colors), legend=None),
+                )
+            )
+            cl_chart = (
+                (scatter + labels)
+                .properties(height=340)
+                .configure(background="transparent")
+                .configure_view(strokeWidth=0, fill="#0F172A")
+                .configure_axis(
+                    labelColor="#94A3B8",
+                    titleColor="#CBD5E1",
+                    gridColor="#1E293B",
+                    domainColor="#334155",
+                )
+            )
+            st.altair_chart(cl_chart, width="stretch")
+
+            t1_p = cl_data["profiles"][0]
+            t3_p = cl_data["profiles"][2]
+            render_html(
+                f"""
+                <div class="insight-box">
+                    <strong>Business Insight (Clustering 5 Musim):</strong> Pemetaan K-Means memisahkan Liga Inggris secara tegas menjadi 3 kasta
+                    (Silhouette <strong>{fmt_id(cl_data['silhouette_score'], 2)}</strong>). Hanya <strong>{t1_p['n_teams']} klub elit</strong>
+                    ({', '.join(t1_p['sample_teams'])}) yang konsisten berada di kuadran kanan-atas dengan serangan tajam
+                    (&gt;<strong>{fmt_id(t1_p['avg_gf'], 2)} gol/laga</strong>) sekaligus pertahanan di bawah 1 kebobolan/laga.
+                    Sebaliknya, {t3_p['n_teams']} klub Tier 3 kebobolan rata-rata <strong>{fmt_id(t3_p['avg_ga'], 2)} gol/laga</strong>
+                    (selisih lebih dari 1 gol dibanding Tier 1), menjelaskan mengapa duel lintas tier sangat mudah diprediksi oleh model.
+                </div>
+                """
+            )
+
+        with tab_trend:
+            df_tr = pd.DataFrame(analytics_summary["season_trends"])
+            df_goals_long = df_tr.melt(
+                id_vars=["season", "avg_total_goals"],
+                value_vars=["avg_home_goals", "avg_away_goals"],
+                var_name="Kategori",
+                value_name="RataGol",
+            )
+            df_goals_long["Kategori"] = df_goals_long["Kategori"].map({
+                "avg_home_goals": "Gol Kandang",
+                "avg_away_goals": "Gol Tandang",
+            })
+
+            c_tr1, c_tr2 = st.columns([1.35, 1.0], gap="medium")
+            with c_tr1:
+                goal_bar = (
+                    alt.Chart(df_goals_long)
+                    .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+                    .encode(
+                        x=alt.X("season:N", title="Musim", sort=None),
+                        xOffset="Kategori:N",
+                        y=alt.Y("RataGol:Q", title="Rata-rata Gol / Laga", scale=alt.Scale(domain=[0, 2.2])),
+                        color=alt.Color(
+                            "Kategori:N",
+                            scale=alt.Scale(domain=["Gol Kandang", "Gol Tandang"], range=["#10B981", "#38BDF8"]),
+                            legend=alt.Legend(orient="top", title=None, labelColor="#CBD5E1"),
+                        ),
+                        tooltip=[
+                            alt.Tooltip("season:N", title="Musim"),
+                            alt.Tooltip("Kategori:N", title="Tipe"),
+                            alt.Tooltip("RataGol:Q", title="Rata-rata Gol", format=".2f"),
+                            alt.Tooltip("avg_total_goals:Q", title="Total Gol/Laga", format=".2f"),
+                        ],
+                    )
+                    .properties(height=280, title=alt.TitleParams("Rata-rata Gol Kandang vs Tandang per Musim", color="#E2E8F0", fontSize=13))
+                    .configure(background="transparent")
+                    .configure_view(strokeWidth=0, fill="#0F172A")
+                    .configure_axis(labelColor="#94A3B8", titleColor="#CBD5E1", gridColor="#1E293B", domainColor="#334155")
+                )
+                st.altair_chart(goal_bar, width="stretch")
+
+            with c_tr2:
+                df_win_long = df_tr.melt(
+                    id_vars=["season", "non_draw_matches"],
+                    value_vars=["pct_h_binary", "pct_a_binary"],
+                    var_name="Hasil",
+                    value_name="Persen",
+                )
+                df_win_long["Hasil"] = df_win_long["Hasil"].map({
+                    "pct_h_binary": "Menang Kandang (H)",
+                    "pct_a_binary": "Menang Tandang (A)",
+                })
+                win_line = (
+                    alt.Chart(df_win_long)
+                    .mark_line(point=True, strokeWidth=2.5)
+                    .encode(
+                        x=alt.X("season:N", title="Musim", sort=None),
+                        y=alt.Y("Persen:Q", title="Proporsi Non-Seri (%)", scale=alt.Scale(domain=[30, 70])),
+                        color=alt.Color(
+                            "Hasil:N",
+                            scale=alt.Scale(domain=["Menang Kandang (H)", "Menang Tandang (A)"], range=["#10B981", "#F43F5E"]),
+                            legend=alt.Legend(orient="top", title=None, labelColor="#CBD5E1"),
+                        ),
+                        tooltip=[
+                            alt.Tooltip("season:N", title="Musim"),
+                            alt.Tooltip("Hasil:N", title="Hasil"),
+                            alt.Tooltip("Persen:Q", title="Persentase (%)", format=".1f"),
+                            alt.Tooltip("non_draw_matches:Q", title="Laga Non-Seri"),
+                        ],
+                    )
+                    .properties(height=280, title=alt.TitleParams("Tren Menang Kandang vs Tandang (Non-Seri)", color="#E2E8F0", fontSize=13))
+                    .configure(background="transparent")
+                    .configure_view(strokeWidth=0, fill="#0F172A")
+                    .configure_axis(labelColor="#94A3B8", titleColor="#CBD5E1", gridColor="#1E293B", domainColor="#334155")
+                )
+                st.altair_chart(win_line, width="stretch")
+
+            top_sc_chips = "".join(
+                f'<span class="score-chip">{s["score"]} <span style="color:#94A3B8;font-weight:600;">({fmt_id(s["pct"], 1)}%)</span></span>'
+                for s in analytics_summary["top_common_scores_5y"]
+            )
+            render_html(
+                f"""
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-top:0.25rem;">
+                    <span style="font-size:0.78rem;font-weight:700;color:#CBD5E1;">Skor Tersering (5 Musim Terakhir):</span>
+                    <div class="score-chip-row" style="margin-top:0;">{top_sc_chips}</div>
+                </div>
+                <div class="insight-box">
+                    <strong>Business Insight (Keunggulan Kandang &amp; Dasar Dual Poisson):</strong> Kecuali anomali musim pandemi 2020/21 tanpa penonton,
+                    tim tuan rumah konsisten mencetak lebih banyak gol (<strong>{fmt_id(kpi5['avg_home_goals'], 2)}</strong> vs <strong>{fmt_id(kpi5['avg_away_goals'], 2)}</strong>)
+                    dan memenangkan <strong>{fmt_id(kpi5['home_win_pct_binary'], 1)}%</strong> laga penentu dalam 5 musim terakhir.
+                    Fakta inilah yang menjadi landasan ilmiah pemodelan <strong>Dual Poisson</strong> (gol kandang &amp; tandang dimodelkan terpisah).
+                </div>
+                """
+            )
+
+        with tab_perf:
+            metric_choice = st.radio(
+                "Pilih metrik peringkat 12 klub teratas (5 musim penuh terakhir):",
+                options=[
+                    "Rata-rata Poin / Laga",
+                    "Produktivitas Gol / Laga",
+                    "Pertahanan Terbaik (Kebobolan Terendah)",
+                    "Rating Elo Terkini",
+                ],
+                horizontal=True,
+                key="kb_perf_metric",
+            )
+            df_pf = pd.DataFrame(cl_data["teams"])
+            if metric_choice == "Rata-rata Poin / Laga":
+                col_m, asc, x_lbl, fmt_m = "pts_per_game", False, "Rata-rata Poin / Laga", ".2f"
+            elif metric_choice == "Produktivitas Gol / Laga":
+                col_m, asc, x_lbl, fmt_m = "gf_per_game", False, "Rata-rata Cetak Gol / Laga", ".2f"
+            elif metric_choice == "Pertahanan Terbaik (Kebobolan Terendah)":
+                col_m, asc, x_lbl, fmt_m = "ga_per_game", True, "Rata-rata Kebobolan / Laga (Lebih Kecil = Lebih Rapat)", ".2f"
+            else:
+                col_m, asc, x_lbl, fmt_m = "elo_latest", False, "Rating Kekuatan Elo Terkini", ".1f"
+
+            df_top = df_pf.sort_values(col_m, ascending=asc).head(12)
+            tier_domain = [p["cluster_label"] for p in cl_data["profiles"]]
+            tier_colors = [p["cluster_color"] for p in cl_data["profiles"]]
+
+            perf_bar = (
+                alt.Chart(df_top)
+                .mark_bar(cornerRadiusTopRight=5, cornerRadiusBottomRight=5)
+                .encode(
+                    y=alt.Y("team:N", sort=df_top["team"].tolist(), title=None),
+                    x=alt.X(f"{col_m}:Q", title=x_lbl),
+                    color=alt.Color(
+                        "cluster_label:N",
+                        scale=alt.Scale(domain=tier_domain, range=tier_colors),
+                        legend=alt.Legend(orient="top", title=None, labelColor="#CBD5E1"),
+                    ),
+                    tooltip=[
+                        alt.Tooltip("team:N", title="Klub"),
+                        alt.Tooltip("cluster_label:N", title="Klaster"),
+                        alt.Tooltip(f"{col_m}:Q", title=metric_choice, format=fmt_m),
+                        alt.Tooltip("win_rate:Q", title="Win Rate (%)", format=".1f"),
+                    ],
+                )
+                .properties(height=320)
+                .configure(background="transparent")
+                .configure_view(strokeWidth=0, fill="#0F172A")
+                .configure_axis(labelColor="#CBD5E1", titleColor="#CBD5E1", gridColor="#1E293B", domainColor="#334155")
+            )
+            st.altair_chart(perf_bar, width="stretch")
+
+            render_html(
+                f"""
+                <div class="insight-box">
+                    <strong>Dampak Penyederhanaan Model (Revisi 2 Kelas H vs A Tanpa Seri):</strong>
+                    Dengan menyisihkan kelas seri yang bersifat acak pada data pemodelan (uji musim 2026/27),
+                    <strong>Akurasi meningkat dari {fmt_id(v3['accuracy'], 2)}% menjadi {fmt_id(v2['accuracy'], 2)}%</strong>,
+                    <strong>Macro F1 melonjak dari {fmt_id(v3['macro_f1'], 2)} menjadi {fmt_id(v2['macro_f1'], 2)}</strong>,
+                    <strong>Macro Recall mencapai {fmt_id(v2['macro_recall'], 2)}</strong>, dan
+                    <strong>Log Loss turun dari {fmt_id(v3['log_loss'], 3)} menjadi {fmt_id(v2['log_loss'], 3)}</strong>
+                    (ROC AUC <strong>{fmt_id(v2['roc_auc'], 3)}</strong>).
+                </div>
+                """
+            )
+
+
+# ---------------------------------------------------------------------------
+# BAGIAN 2: Simulasi & Prediksi Pertandingan (Model Biner H vs A)
+# ---------------------------------------------------------------------------
+render_html(
+    """
+    <div style="margin:0.35rem 0 0.65rem 0;">
+        <div class="section-kicker">SIMULASI &amp; PREDIKSI PERTANDINGAN</div>
+        <div class="section-heading">Prediksi Peluang Menang Kandang (H) vs Menang Tandang (A)</div>
     </div>
     """
 )
@@ -1434,7 +1887,7 @@ with st.container(border=True):
             "⇄",
             on_click=swap_teams,
             help="Tukar tim tuan rumah dan tim tamu",
-            use_container_width=True,
+            width="stretch",
         )
 
     with c_away:
@@ -1495,9 +1948,6 @@ with st.container(border=True):
                         else "color:#BAE6FD;background:rgba(14,165,233,0.14);border:1px solid rgba(56,189,248,0.32);"
                     )
 
-                    odds_card_slot = st.container()
-                    render_html('<div style="height:6px;"></div>')
-
                     custom_odds = st.checkbox(
                         "Ubah angka peluang pasar secara manual (khusus simulasi)",
                         value=False,
@@ -1518,7 +1968,7 @@ with st.container(border=True):
                             )
                         with oc2:
                             odd_d = st.number_input(
-                                "Hasil Seri",
+                                "Odds Seri (Referensi Pasar)",
                                 min_value=1.01,
                                 max_value=50.0,
                                 value=float(odds_info["D"]),
@@ -1549,44 +1999,43 @@ with st.container(border=True):
                     mkt_d = (1 / odd_d) / inv_sum * 100
                     mkt_a = (1 / odd_a) / inv_sum * 100
 
-                    with odds_card_slot:
-                        render_html(
-                            f"""
-                            <div style="background:#1E293B;border:1px solid #334155;border-radius:12px;padding:0.85rem 1rem;margin-top:0.2rem;">
-                                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.65rem;">
-                                    <span style="font-size:0.73rem;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:0.04em;">
-                                        Data Peluang Pasar yang Digunakan
-                                    </span>
-                                    <span style="font-size:0.73rem;{pill_style}padding:0.15rem 0.55rem;border-radius:9999px;">
-                                        {source_note}
-                                    </span>
+                    render_html(
+                        f"""
+                        <div style="background:#1E293B;border:1px solid #334155;border-radius:12px;padding:0.85rem 1rem;margin-top:0.35rem;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.65rem;">
+                                <span style="font-size:0.73rem;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:0.04em;">
+                                    Data Peluang Pasar yang Digunakan
+                                </span>
+                                <span style="font-size:0.73rem;{pill_style}padding:0.15rem 0.55rem;border-radius:9999px;">
+                                    {source_note}
+                                </span>
+                            </div>
+                            <div class="odds-grid">
+                                <div class="odds-item">
+                                    <div>
+                                        <div style="font-size:0.75rem;color:#94A3B8;font-weight:600;">{home_team} Menang</div>
+                                        <div style="font-size:0.72rem;color:#64748B;">Peluang pasar {fmt_id(mkt_h, 1)}%</div>
+                                    </div>
+                                    <div style="font-size:1.1rem;font-weight:800;color:{preview_h_color};margin-top:2px;">{fmt_id(odd_h, 2)}</div>
                                 </div>
-                                <div class="odds-grid">
-                                    <div class="odds-item">
-                                        <div>
-                                            <div style="font-size:0.75rem;color:#94A3B8;font-weight:600;">{home_team} Menang</div>
-                                            <div style="font-size:0.72rem;color:#64748B;">Peluang pasar {fmt_id(mkt_h, 1)}%</div>
-                                        </div>
-                                        <div style="font-size:1.1rem;font-weight:800;color:{preview_h_color};margin-top:2px;">{fmt_id(odd_h, 2)}</div>
+                                <div class="odds-item">
+                                    <div>
+                                        <div style="font-size:0.75rem;color:#94A3B8;font-weight:600;">Odds Seri (Input Pasar)</div>
+                                        <div style="font-size:0.72rem;color:#64748B;">Peluang pasar {fmt_id(mkt_d, 1)}%</div>
                                     </div>
-                                    <div class="odds-item">
-                                        <div>
-                                            <div style="font-size:0.75rem;color:#94A3B8;font-weight:600;">Hasil Seri</div>
-                                            <div style="font-size:0.72rem;color:#64748B;">Peluang pasar {fmt_id(mkt_d, 1)}%</div>
-                                        </div>
-                                        <div style="font-size:1.1rem;font-weight:800;color:#E2E8F0;margin-top:2px;">{fmt_id(odd_d, 2)}</div>
+                                    <div style="font-size:1.1rem;font-weight:800;color:#E2E8F0;margin-top:2px;">{fmt_id(odd_d, 2)}</div>
+                                </div>
+                                <div class="odds-item">
+                                    <div>
+                                        <div style="font-size:0.75rem;color:#94A3B8;font-weight:600;">{away_team} Menang</div>
+                                        <div style="font-size:0.72rem;color:#64748B;">Peluang pasar {fmt_id(mkt_a, 1)}%</div>
                                     </div>
-                                    <div class="odds-item">
-                                        <div>
-                                            <div style="font-size:0.75rem;color:#94A3B8;font-weight:600;">{away_team} Menang</div>
-                                            <div style="font-size:0.72rem;color:#64748B;">Peluang pasar {fmt_id(mkt_a, 1)}%</div>
-                                        </div>
-                                        <div style="font-size:1.1rem;font-weight:800;color:{preview_a_color};margin-top:2px;">{fmt_id(odd_a, 2)}</div>
-                                    </div>
+                                    <div style="font-size:1.1rem;font-weight:800;color:{preview_a_color};margin-top:2px;">{fmt_id(odd_a, 2)}</div>
                                 </div>
                             </div>
-                            """
-                        )
+                        </div>
+                        """
+                    )
 
             with tab_cond:
                 st.caption(
@@ -1754,13 +2203,16 @@ result = predict_match(
 
 probs = result["probabilities"]
 pct_h = round(probs["H"] * 100)
-pct_d = round(probs["D"] * 100)
-pct_a = 100 - pct_h - pct_d
+pct_a = 100 - pct_h
 
 lam_h = result["expected_goals"]["lambda_home"]
 lam_a = result["expected_goals"]["lambda_away"]
 over_2_5_pct = round(result["over_2_5_prob"] * 100)
 btts_pct = round(result["btts_prob"] * 100)
+top_scores_html = "".join(
+    f'<span class="score-chip">{s["score"]} <span style="color:#94A3B8;font-weight:600;">({s["prob"]*100:.1f}%)</span></span>'
+    for s in result["top_scores"]
+)
 
 if over_2_5_pct >= 55:
     goal_label, goal_color = "Cenderung Banyak Gol", "#34D399"
@@ -1822,36 +2274,30 @@ render_html(
         <div class="pred-headline">
             {narrative['headline']}
         </div>
-        <div style="display:flex;width:100%;height:12px;border-radius:9999px;overflow:hidden;background:#1E293B;">
+        <div style="display:flex;width:100%;height:14px;border-radius:9999px;overflow:hidden;background:#1E293B;">
             <div style="width:{probs['H']*100:.2f}%;background:{home_color};transition:width 0.3s ease;"></div>
-            <div style="width:{probs['D']*100:.2f}%;background:#64748B;transition:width 0.3s ease;"></div>
             <div style="width:{probs['A']*100:.2f}%;background:{away_color};transition:width 0.3s ease;"></div>
         </div>
         <div class="prob-legend">
             <div class="prob-legend-item">
                 <span class="prob-item-left">
-                    <span style="width:8px;height:8px;border-radius:9999px;background:{home_color};flex-shrink:0;"></span>
-                    <span>{home_team} Menang</span>
+                    <span style="width:9px;height:9px;border-radius:9999px;background:{home_color};flex-shrink:0;"></span>
+                    <span>{home_team} Menang (H)</span>
                 </span>
                 <span class="prob-dash">&mdash;</span>
-                <span style="color:{home_color};">{pct_h}%</span>
+                <span style="color:{home_color};font-size:0.95rem;">{pct_h}%</span>
             </div>
             <div class="prob-legend-item">
                 <span class="prob-item-left">
-                    <span style="width:8px;height:8px;border-radius:9999px;background:#64748B;flex-shrink:0;"></span>
-                    <span>Seri</span>
+                    <span style="width:9px;height:9px;border-radius:9999px;background:{away_color};flex-shrink:0;"></span>
+                    <span>{away_team} Menang (A)</span>
                 </span>
                 <span class="prob-dash">&mdash;</span>
-                <span style="color:#94A3B8;">{pct_d}%</span>
+                <span style="color:{away_color};font-size:0.95rem;">{pct_a}%</span>
             </div>
-            <div class="prob-legend-item">
-                <span class="prob-item-left">
-                    <span style="width:8px;height:8px;border-radius:9999px;background:{away_color};flex-shrink:0;"></span>
-                    <span>{away_team} Menang</span>
-                </span>
-                <span class="prob-dash">&mdash;</span>
-                <span style="color:{away_color};">{pct_a}%</span>
-            </div>
+        </div>
+        <div class="cond-note">
+            <strong>Catatan Model 2 Kelas (Tanpa Seri):</strong> Probabilitas di atas bersifat bersyarat (<em>P(H) + P(A) = 100%</em>) jika pertandingan tidak berakhir seri.
         </div>
         <div class="kpi-grid">
             <div class="kpi-box">
@@ -1860,7 +2306,7 @@ render_html(
                 </div>
                 <div class="kpi-value">{goal_label}</div>
                 <div class="kpi-sub">
-                    Peluang tercipta lebih dari 2 gol: <strong style="color:{goal_color};">{over_2_5_pct}%</strong>
+                    Peluang &gt; 2 gol (Over 2,5): <strong style="color:{goal_color};">{over_2_5_pct}%</strong>
                     <br>Expected Goals (xG): <strong>{fmt_id(lam_h, 2)} &ndash; {fmt_id(lam_a, 2)}</strong>
                 </div>
             </div>
@@ -1870,7 +2316,16 @@ render_html(
                 </div>
                 <div class="kpi-value">{btts_label}</div>
                 <div class="kpi-sub">
-                    Peluang kedua tim sama-sama bikin gol: <strong style="color:{btts_color};">{btts_pct}%</strong>
+                    Peluang kedua tim sama-sama bikin gol (BTTS): <strong style="color:{btts_color};">{btts_pct}%</strong>
+                </div>
+            </div>
+            <div class="kpi-box">
+                <div class="kpi-top">
+                    <span class="kpi-label">Skor Paling Mungkin (Non-Seri)</span>
+                </div>
+                <div class="score-chip-row">{top_scores_html}</div>
+                <div class="kpi-sub" style="margin-top:0.45rem;">
+                    Top 3 kombinasi skor penentu hasil dari distribusi Poisson
                 </div>
             </div>
         </div>
@@ -2139,7 +2594,7 @@ render_html(
         </div>
     </div>
     <div style="text-align:center;font-size:0.75rem;color:#64748B;margin-top:0.35rem;">
-        Prediksi dihitung menggunakan Model Dual Poisson (data latih {trained_seasons_label}, snapshot performa terakhir per {latest_date_label}). Sepak bola tetap memiliki faktor tak terduga di lapangan.
+        Prediksi biner (H vs A tanpa seri) dihitung menggunakan Model Dual Poisson (data latih non-seri {trained_seasons_label}, snapshot performa terakhir per {latest_date_label}). Untuk analisis &amp; edukasi, bukan jaminan hasil atau saran taruhan.
     </div>
     """
 )

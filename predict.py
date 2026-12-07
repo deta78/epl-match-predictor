@@ -1,7 +1,7 @@
 """
-EPL Poisson — Modul Inferensi untuk Aplikasi Web
-================================================
-Disinkronkan dengan `682024076_1_DS.ipynb` (Poisson [Grid-Tuned] Feat C, 24 fitur, alpha=0.25).
+EPL Binary Poisson — Modul Inferensi untuk Aplikasi Web (H vs A Tanpa Seri)
+===========================================================================
+Disinkronkan dengan `EPL_Prediksi_H_vs_A_tanpa_seri.ipynb` (PoissonOutcomeBinary, alpha=0.25).
 Memuat artefak hasil ekspor (`artifacts/*.joblib` & `artifacts/teams_state.json`)
 dan menyediakan fungsi `predict_match(home_team, away_team, odds=None, overrides=None)`.
 """
@@ -26,7 +26,7 @@ except ImportError:
 
 BASE_DIR = Path(__file__).resolve().parent
 DEFAULT_ARTIFACTS_DIR = BASE_DIR / "artifacts"
-CLASSES = ["H", "D", "A"]
+CLASSES = ["H", "A"]
 
 
 @lru_cache(maxsize=4)
@@ -78,7 +78,6 @@ def _apply_overrides(
         return h, a, flat_feature_overrides
 
     if "home" in overrides and isinstance(overrides["home"], dict):
-        # Jika SOT diubah melalui slider sementara total shots tidak ikut diubah, sesuaikan proporsional
         orig_sot_h = float(h.get("roll5_sot", 4.0))
         orig_shots_h = float(h.get("roll5_shots", max(orig_sot_h * 2.8, 10.0)))
         for k, v in overrides["home"].items():
@@ -112,8 +111,8 @@ def predict_match(
     max_goals: int = 10,
 ) -> dict[str, Any]:
     """
-    Memprediksi hasil pertandingan EPL menggunakan model Poisson [Grid-Tuned] (Feat C, 24 fitur)
-    sesuai Cell 62 notebook `682024076_1_DS.ipynb`.
+    Memprediksi hasil pertandingan EPL 2 kelas (H vs A, bersyarat tidak seri) menggunakan
+    model PoissonOutcomeBinary [Grid-Tuned] (alpha=0.25) sesuai `EPL_Prediksi_H_vs_A_tanpa_seri.ipynb`.
     """
     if home_team == away_team:
         raise ValueError("Tim tuan rumah dan tim tamu tidak boleh sama.")
@@ -140,7 +139,6 @@ def predict_match(
     a_shots = float(a_state.get("roll5_shots", float(a_state["roll5_sot"]) * 2.8))
     h_sot, a_sot = float(h_state["roll5_sot"]), float(a_state["roll5_sot"])
 
-    # Susun 24 fitur FEATS_C identik dengan Cell 62 notebook
     feature_map: dict[str, float] = {
         "elo_home": elo_h,
         "elo_away": elo_a,
@@ -173,9 +171,6 @@ def predict_match(
         bundle = bundle_with_odds
         mode_out = "with_odds"
     else:
-        feature_map["p_h"] = np.nan
-        feature_map["p_d"] = np.nan
-        feature_map["p_a"] = np.nan
         bundle = bundle_no_odds
         mode_out = "no_odds"
 
@@ -201,36 +196,37 @@ def predict_match(
     mat_sum = float(score_mat.sum())
     if mat_sum > 0:
         score_mat = score_mat / mat_sum
+
+    # Probabilitas biner bersyarat tidak seri (P_H + P_A = 1, diagonal seri tidak dipakai)
+    raw_h = float(np.tril(score_mat, k=-1).sum())
+    raw_a = float(np.triu(score_mat, k=1).sum())
+    total_ha = raw_h + raw_a
+    if total_ha > 0:
+        prob_h = raw_h / total_ha
+        prob_a = raw_a / total_ha
     else:
-        score_mat = np.zeros_like(score_mat)
-        if lam_h > lam_a:
-            score_mat[-1, 0] = 1.0
-        elif lam_a > lam_h:
-            score_mat[0, -1] = 1.0
-        else:
-            score_mat[0, 0] = 1.0
+        prob_h, prob_a = (0.5, 0.5)
 
-    prob_h = float(np.tril(score_mat, k=-1).sum())
-    prob_d = float(np.trace(score_mat))
-    prob_a = float(np.triu(score_mat, k=1).sum())
-    total_1x2 = prob_h + prob_d + prob_a
-    prob_h, prob_d, prob_a = prob_h / total_1x2, prob_d / total_1x2, prob_a / total_1x2
+    predicted_outcome = "H" if prob_h >= 0.5 else "A"
 
-    probs_dict = {"H": prob_h, "D": prob_d, "A": prob_a}
-    predicted_outcome = max(CLASSES, key=lambda c: probs_dict[c])
+    # Top 3 skor paling mungkin TANPA skor seri (identik Cell 36 notebook)
+    non_draw = 1.0 - np.eye(max_goals + 1)
+    non_draw_mat = score_mat * non_draw
+    nd_sum = float(non_draw_mat.sum())
+    if nd_sum > 0:
+        non_draw_mat = non_draw_mat / nd_sum
 
-    # Top 3 skor (upto 6 gol per tim sesuai Cell 34 notebook)
     upto = min(6, max_goals + 1)
-    sub_joint = np.outer(poisson.pmf(goals[:upto], lam_h), poisson.pmf(goals[:upto], lam_a))
-    flat_idx = np.argsort(-sub_joint, axis=None)[:3]
+    sub_nd = non_draw_mat[:upto, :upto]
+    flat_idx = np.argsort(-sub_nd, axis=None)[:3]
     top_scores = []
     for idx in flat_idx:
-        r, c = np.unravel_index(int(idx), sub_joint.shape)
+        r, c = np.unravel_index(int(idx), sub_nd.shape)
         top_scores.append({
             "score": f"{int(r)}-{int(c)}",
             "home_goals": int(r),
             "away_goals": int(c),
-            "prob": round(float(sub_joint[r, c]), 4),
+            "prob": round(float(sub_nd[r, c]), 4),
         })
 
     r_grid, c_grid = np.meshgrid(goals, goals, indexing="ij")
@@ -244,13 +240,13 @@ def predict_match(
     return {
         "match": {"home_team": home_team, "away_team": away_team},
         "mode": mode_out,
+        "binary_no_draw": True,
         "classes": CLASSES,
         "probabilities": {
             "H": round(prob_h, 6),
-            "D": round(prob_d, 6),
             "A": round(prob_a, 6),
         },
-        "probabilities_raw_sum": float(prob_h + prob_d + prob_a),
+        "probabilities_raw_sum": float(prob_h + prob_a),
         "predicted_outcome": predicted_outcome,
         "expected_goals": {
             "lambda_home": round(lam_h, 4),
@@ -259,6 +255,7 @@ def predict_match(
         "top_scores": top_scores,
         "over_2_5_prob": round(over_2_5_prob, 4),
         "btts_prob": round(btts_prob, 4),
+        "conditional_note": "Probabilitas bersyarat: berlaku jika pertandingan tidak berakhir seri.",
         "team_comparison": {
             "home": {
                 "team": home_team,
@@ -296,4 +293,5 @@ if __name__ == "__main__":
         res = predict_match(ht, at)
         p = res["probabilities"]
         xg = res["expected_goals"]
-        print(f"{ht} vs {at}: H={p['H']:.1%}, D={p['D']:.1%}, A={p['A']:.1%} | lam={xg['lambda_home']:.2f}-{xg['lambda_away']:.2f}")
+        top_s = ", ".join(f"{s['score']} ({s['prob']:.1%})" for s in res["top_scores"])
+        print(f"{ht} vs {at}: H={p['H']:.1%}, A={p['A']:.1%} | lam={xg['lambda_home']:.2f}-{xg['lambda_away']:.2f} | top={top_s}")
